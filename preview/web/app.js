@@ -31,13 +31,21 @@
     'Simple Clay Pot': '简易陶罐',
   };
   const LAYER_SIZE = {
+    // S2 晶矿洞
     sanctum_door_main: 34, sanctum_door_side: 34,
     sanctum_nest: 32, sanctum_tide_altar: 32,
     sanctum_alpha: 32, sanctum_omega: 32,
     sanctum_malevsera: 30, sanctum_rare_chest: 28,
     sanctum_challenge: 28, sanctum_chest: 21,
     sanctum_loot_pile: 21, sanctum_pot: 21,
-    entrance: 28, 'side-entrance': 28, 'egg-nests': 26,
+    // S1 旧地图
+    entrance: 34, 'side-entrance': 34, sanctums: 26, teleporters: 26, extraction: 28,
+    'key-rooms-gold': 28, 'key-rooms-purple': 28, 'key-rooms-blue': 28,
+    'egg-nests': 30, 'giant-egg': 30, 'egg-boats': 28,
+    'chests-legendary': 24, 'chests-epic': 24, 'chests-rare': 24, 'chests-uncommon': 24,
+    'rare-chests': 24, chests: 22, collectibles: 22,
+    'unique-rooms': 26, 'timed-challenges': 28, merchants: 26, 'coin-monsters': 24, rooms: 12,
+    aniimo: 21, 'aniimo-spawns': 20,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -524,8 +532,10 @@
     const layer = state.data.layers[m.l] || {};
     const layerZh = layer.labelZh || layer.label || m.l;
     const layerEn = layer.labelEn || layer.label || '';
-    const nameZh = NAME_ZH[m.n] || m.n || layerZh;
-    const nameEn = m.n || layerEn;
+    const rawName = m.n || '';
+    const nameZh = NAME_ZH[rawName] || rawName || layerZh;
+    const asciiName = rawName && /^[\x00-\x7f]+$/.test(rawName) ? rawName : '';
+    const nameEn = asciiName || layerEn;
 
     const tt = els.tooltip;
     tt.innerHTML = '';

@@ -62,6 +62,13 @@ def _iter_maps(catalog):
             yield group, i, m
 
 
+def _asset_path(rel: str) -> Path:
+    """数据里的相对资源路径 → 磁盘路径；repo-data/ 前缀指向仓库根 data/。"""
+    if rel.startswith("repo-data/"):
+        return REPO_DATA / rel[len("repo-data/"):]
+    return ROOT / rel
+
+
 def check_data() -> bool:
     """校验 catalog 指向的 JSON / 图片是否齐全，并核对标记数。"""
     catalog_path = ROOT / "data" / "catalog.json"
@@ -90,11 +97,11 @@ def check_data() -> bool:
         missing_icons = []
         for layer in data.get("layers", {}).values():
             icon = layer.get("icon")
-            if icon and not (ROOT / icon).exists():
+            if icon and not _asset_path(icon).exists():
                 missing_icons.append(icon)
         for mk in data.get("markers", []):
             icon = mk.get("icon")
-            if icon and not (ROOT / icon).exists():
+            if icon and not _asset_path(icon).exists():
                 missing_icons.append(icon)
         if missing_icons:
             print(f"[WARN] {entry['id']} 缺少图标：{sorted(set(missing_icons))}")
