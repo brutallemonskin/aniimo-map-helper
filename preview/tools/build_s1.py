@@ -11,6 +11,10 @@
 输出：
     preview/data/s1/<id>.json    统一结构，图标路径为 repo-data/icons/*（由 server.py 映射）
 说明：
+注意：
+    - 本脚本用 Wikily 快照重写全部 33 张 S1 数据；aniimoguide 覆盖到的 24 张（失落地宫 31–42、45、48–50、53–59
+      与抢蛋海岛）由 preview/tools/build_aniimoguide.py 覆盖为带图标/难度的新数据。
+      因此重跑本脚本后，需要再跑一次 build_aniimoguide.py。
     - 原始 points 的 x/y 是底图像素坐标，这里除以 width/height 归一化到 0..1。
     - 伊莫（aniimo / aniimo-spawns）按物种名挂对应图标；无匹配时回退分类通用图标。
     - S1 原数据只有扁平分类，这里按功能合并成与 S2 风格一致的 5 个分类。

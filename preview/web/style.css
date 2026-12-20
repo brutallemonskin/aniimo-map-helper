@@ -128,6 +128,32 @@ ol { margin: 0; padding: 0; list-style: none; }
   border-bottom: 1px solid var(--line-soft);
 }
 
+/* ---------- 难度筛选与徽章 ---------- */
+.diff-bar {
+  display: flex; flex-wrap: wrap; gap: 5px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.diff-btn {
+  --dc: var(--muted);
+  padding: 3px 9px; border-radius: 999px; cursor: pointer;
+  font-size: 11px; line-height: 1.5;
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  transition: all .12s ease;
+}
+.diff-btn:hover { color: var(--text); border-color: #34506a; }
+.diff-btn.is-active { background: var(--dc); border-color: transparent; color: #0a1016; font-weight: 700; }
+.map-item .item-badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.diff-badge, .tag-badge {
+  display: inline-block; padding: 0 6px; border-radius: 999px;
+  font-size: 10px; line-height: 1.55; white-space: nowrap;
+}
+.diff-badge { --dc: var(--muted); color: var(--dc); border: 1px solid var(--dc); }
+.tag-badge { color: var(--muted); border: 1px solid var(--line); }
+.map-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.map-badges:empty { display: none; }
+.empty-tip { padding: 18px 10px; text-align: center; font-size: 12px; color: var(--faint); line-height: 1.7; }
+
 .map-list { flex: 1; overflow-y: auto; padding: 8px 8px 10px; }
 .map-item {
   width: 100%; display: flex; align-items: center; gap: 10px;

@@ -2,6 +2,8 @@
   'use strict';
 
   const HIDDEN_KEY = 'aniimo-preview-hidden-layers-v1';
+  const DIFF_KEY = 'aniimo-preview-difficulty-v1';
+  const DIFF_ZH = { normal: '普通', hard: '困难', nightmare: '噩梦', chaos: '混沌' };
   const NAME_ZH = {
     'Tide Pearl Altar': '海潮珠祭坛',
     'Egg Nest': '蛋巢',
@@ -46,6 +48,10 @@
     'rare-chests': 24, chests: 22, collectibles: 22,
     'unique-rooms': 26, 'timed-challenges': 28, merchants: 26, 'coin-monsters': 24, rooms: 12,
     aniimo: 21, 'aniimo-spawns': 20,
+    // Lost Isles（aniimoguide）
+    egg_boat: 28, egg_landing: 30, egg_sanctum_main: 34, egg_sanctum_side: 34,
+    egg_chest: 28, egg_lesser_chest: 21, egg_loot_pile: 21, egg_pot: 21,
+    pvp_cocoon: 28, pvp_rally_yellow: 28, pvp_rally_pink: 28, pvp_rally_cyan: 28,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -59,6 +65,7 @@
     zoomLabel: $('zoom-label'), zoomIn: $('zoom-in'), zoomOut: $('zoom-out'), zoomReset: $('zoom-reset'),
     prev: $('btn-prev'), next: $('btn-next'), noteBar: $('note-bar'), tooltip: $('tooltip'),
     filterList: $('filter-list'), toggleAll: $('toggle-all'), hideAll: $('hide-all'),
+    diffBar: $('difficulty-bar'), mapBadges: $('map-badges'),
   };
 
   const state = {
@@ -69,6 +76,7 @@
     data: null,
     entry: null,
     hidden: loadHidden(),
+    difficulty: loadDifficulty(),
     zoom: 1, panX: 0, panY: 0,
     loadSeq: 0,
     dragging: null,
@@ -87,6 +95,12 @@
   }
   function saveHidden() {
     try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...state.hidden])); } catch (_) {}
+  }
+  function loadDifficulty() {
+    try { return localStorage.getItem(DIFF_KEY) || 'all'; } catch (_) { return 'all'; }
+  }
+  function saveDifficulty() {
+    try { localStorage.setItem(DIFF_KEY, state.difficulty); } catch (_) {}
   }
   function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -111,24 +125,34 @@
       showFatal('catalog.json 里没有地图分组');
       return;
     }
+    if (state.difficulty !== 'all' && !(state.catalog.difficulties || []).some((d) => d.key === state.difficulty)) {
+      state.difficulty = 'all';
+    }
     renderGroupTabs();
     const h = parseHash();
+    renderDifficultyBar();
     selectGroup(h.g, h.m);
     window.addEventListener('resize', onResize);
   }
 
   function parseHash() {
-    const m = /g=(\d+)&m=(\d+)/.exec(location.hash || '');
+    const m = /g=(\d+)&m=(\d+)(?:&d=([a-z]+))?/.exec(location.hash || '');
     const groups = state.catalog.groups;
     let g = m ? Number(m[1]) : 0;
     let mi = m ? Number(m[2]) : 0;
     if (!Number.isInteger(g) || g < 0 || g >= groups.length) g = 0;
     const len = groups[g].maps.length;
     if (!Number.isInteger(mi) || mi < 0 || mi >= len) mi = 0;
+    const d = m && m[3];
+    if (d) {
+      const keys = ['all', ...(state.catalog.difficulties || []).map((x) => x.key)];
+      if (keys.includes(d)) state.difficulty = d;
+    }
     return { g, m: mi };
   }
   function updateHash() {
-    try { history.replaceState(null, '', '#g=' + state.groupIdx + '&m=' + state.mapIdx); } catch (_) {}
+    const tail = state.difficulty && state.difficulty !== 'all' ? '&d=' + state.difficulty : '';
+    try { history.replaceState(null, '', '#g=' + state.groupIdx + '&m=' + state.mapIdx + tail); } catch (_) {}
   }
   function showFatal(msg) {
     els.loading.hidden = false;
@@ -151,6 +175,65 @@
     });
   }
 
+  /* ---------------- 难度筛选 ---------------- */
+  function diffMeta(key) {
+    return (state.catalog.difficulties || []).find((d) => d.key === key)
+      || { key, label: DIFF_ZH[key] || key, color: '#9aa3b2' };
+  }
+  function entryMatches(entry) {
+    if (state.difficulty === 'all') return true;
+    return Array.isArray(entry.difficulties) && entry.difficulties.includes(state.difficulty);
+  }
+  function visibleMapIdxs(groupIdx) {
+    const maps = state.catalog.groups[groupIdx === undefined ? state.groupIdx : groupIdx].maps;
+    const out = [];
+    maps.forEach((m, i) => { if (entryMatches(m)) out.push(i); });
+    return out;
+  }
+  function difficultyBadges(entry) {
+    const nodes = [];
+    (entry.difficulties || []).forEach((k) => {
+      const d = diffMeta(k);
+      const b = el('span', 'diff-badge diff-' + k, d.label || DIFF_ZH[k] || k);
+      if (d.color) b.style.setProperty('--dc', d.color);
+      nodes.push(b);
+    });
+    (entry.tags || []).forEach((t) => nodes.push(el('span', 'tag-badge', t)));
+    return nodes;
+  }
+  function renderDifficultyBar() {
+    els.diffBar.innerHTML = '';
+    const opts = [{ key: 'all', label: '全部', color: '#2ee6c5', title: '不按难度筛选，显示本组全部地图' }]
+      .concat((state.catalog.difficulties || []).map((d) => ({
+        key: d.key, label: d.label, color: d.color, title: `只显示「${d.label}」难度会抽到的地图`,
+      })));
+    opts.forEach((o) => {
+      const btn = el('button', 'diff-btn' + (state.difficulty === o.key ? ' is-active' : ''));
+      btn.type = 'button';
+      btn.dataset.diff = o.key;
+      btn.textContent = o.label;
+      btn.title = o.title;
+      if (o.color) btn.style.setProperty('--dc', o.color);
+      btn.setAttribute('aria-pressed', state.difficulty === o.key ? 'true' : 'false');
+      btn.addEventListener('click', () => setDifficulty(o.key));
+      els.diffBar.appendChild(btn);
+    });
+  }
+  function setDifficulty(key) {
+    if (state.difficulty === key) return;
+    state.difficulty = key;
+    saveDifficulty();
+    renderDifficultyBar();
+    renderMapList();
+    const maps = state.catalog.groups[state.groupIdx].maps;
+    if (!entryMatches(maps[state.mapIdx])) {
+      const vis = visibleMapIdxs();
+      if (vis.length) { loadMap(vis[0]); return; }
+    }
+    updateHash();
+    markActiveListItem();
+  }
+
   function selectGroup(groupIdx, mapIdx) {
     state.groupIdx = groupIdx;
     const group = state.catalog.groups[groupIdx];
@@ -161,27 +244,43 @@
       }
     });
     els.groupDesc.textContent = group.description || '';
-    els.groupCount.textContent = String(group.maps.length);
     renderMapList();
     loadMap(mapIdx || 0);
   }
 
   function renderMapList() {
     const group = state.catalog.groups[state.groupIdx];
+    const vis = visibleMapIdxs();
     els.mapList.innerHTML = '';
-    group.maps.forEach((entry, idx) => {
+    els.groupCount.textContent = state.difficulty === 'all' ? String(group.maps.length) : `${vis.length}/${group.maps.length}`;
+    els.groupCount.title = state.difficulty === 'all'
+      ? '本组地图总数'
+      : `当前难度下 ${vis.length} 张 / 本组共 ${group.maps.length} 张`;
+    if (!vis.length) {
+      const li = document.createElement('li');
+      li.className = 'empty-tip';
+      li.textContent = `「${diffMeta(state.difficulty).label}」难度下本组没有地图`;
+      els.mapList.appendChild(li);
+      return;
+    }
+    vis.forEach((idx) => {
+      const entry = group.maps[idx];
       const li = document.createElement('li');
       const btn = el('button', 'map-item');
       btn.type = 'button';
       btn.dataset.idx = String(idx);
+      const main = el('span', 'item-main');
+      main.append(el('span', 'item-name', entry.name));
+      if (entry.nameEn) main.append(el('span', 'item-sub', entry.nameEn));
+      const badges = difficultyBadges(entry);
+      if (badges.length) {
+        const wrap = el('span', 'item-badges');
+        wrap.append(...badges);
+        main.append(wrap);
+      }
       btn.append(
         el('span', 'item-num', String(entry.number ?? stepText(idx + 1))),
-        (() => {
-          const main = el('span', 'item-main');
-          main.append(el('span', 'item-name', entry.name));
-          if (entry.nameEn) main.append(el('span', 'item-sub', entry.nameEn));
-          return main;
-        })(),
+        main,
         el('span', 'item-count', String(entry.count ?? ''))
       );
       btn.addEventListener('click', () => loadMap(idx));
@@ -204,6 +303,10 @@
     const maps = group.maps;
     if (!maps.length) return;
     idx = ((idx % maps.length) + maps.length) % maps.length;
+    if (!entryMatches(maps[idx])) {
+      const vis = visibleMapIdxs();
+      if (vis.length) idx = vis[0];
+    }
     state.mapIdx = idx;
     state.entry = maps[idx];
     updateHash();
@@ -214,6 +317,8 @@
     els.mapNumber.textContent = entry.number !== undefined ? String(entry.number) : stepText(idx + 1);
     els.mapName.textContent = entry.name || '';
     els.mapSub.textContent = entry.nameEn || '';
+    els.mapBadges.innerHTML = '';
+    els.mapBadges.append(...difficultyBadges(entry));
     els.noteBar.textContent = entry.note || group.note || '';
     els.tooltip.hidden = true;
     els.loading.hidden = false;
@@ -259,8 +364,13 @@
 
   function stepMap(delta) {
     if (!state.catalog) return;
-    const maps = state.catalog.groups[state.groupIdx].maps;
-    loadMap(state.mapIdx + delta);
+    const group = state.catalog.groups[state.groupIdx];
+    const vis = visibleMapIdxs();
+    const list = vis.length ? vis : group.maps.map((_, i) => i);
+    if (!list.length) return;
+    const pos = list.indexOf(state.mapIdx);
+    const next = pos === -1 ? 0 : (pos + delta + list.length) % list.length;
+    loadMap(list[next]);
   }
 
   /* ---------------- 视图：适配 / 缩放 / 平移 ---------------- */
