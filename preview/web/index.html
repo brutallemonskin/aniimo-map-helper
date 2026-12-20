@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>伊莫 · 抢蛋大作战地图预览</title>
+  <link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">蛋</div>
+      <div class="brand-text">
+        <h1>抢蛋大作战 · 地图预览</h1>
+        <p>aniimo-map-helper · preview</p>
+      </div>
+    </div>
+    <nav class="group-tabs" id="group-tabs" aria-label="地图分组"></nav>
+    <div class="top-stat" id="shown-stat">加载中…</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="panel-head">
+        <span>地图列表</span>
+        <span class="pill" id="group-count">0</span>
+      </div>
+      <p class="group-desc" id="group-desc"></p>
+      <ol class="map-list" id="map-list"></ol>
+      <div class="sidebar-foot">
+        <button class="btn" id="btn-prev-side" type="button">← 上一张</button>
+        <button class="btn btn-accent" id="btn-next-side" type="button">下一张 →</button>
+      </div>
+    </aside>
+
+    <main class="stage" id="stage">
+      <div class="stage-head">
+        <div class="stage-title">
+          <span class="num-badge" id="map-number">--</span>
+          <div>
+            <h2 id="map-name">加载中…</h2>
+            <p id="map-sub"></p>
+          </div>
+        </div>
+        <div class="zoom-tools">
+          <button id="zoom-out" type="button" title="缩小">−</button>
+          <span id="zoom-label">100%</span>
+          <button id="zoom-in" type="button" title="放大">＋</button>
+          <button id="zoom-reset" type="button" class="zoom-reset">复位</button>
+        </div>
+      </div>
+
+      <div class="viewport" id="viewport">
+        <button class="nav-arrow prev" id="btn-prev" type="button" aria-label="上一张地图">‹</button>
+        <div class="map-transform" id="map-transform">
+          <div class="map-canvas" id="map-canvas">
+            <img id="map-image" alt="" draggable="false">
+            <div id="markers"></div>
+          </div>
+        </div>
+        <button class="nav-arrow next" id="btn-next" type="button" aria-label="下一张地图">›</button>
+        <div class="loading" id="loading" hidden>载入地图…</div>
+      </div>
+
+      <div class="note-bar" id="note-bar"></div>
+      <div class="tooltip" id="tooltip" hidden></div>
+    </main>
+
+    <aside class="filters">
+      <div class="panel-head">
+        <span>标记筛选</span>
+        <span class="head-actions">
+          <button id="toggle-all" type="button" class="link-btn">全显</button>
+          <button id="hide-all" type="button" class="link-btn">全隐</button>
+        </span>
+      </div>
+      <p class="hint">勾选/取消分类可显示或隐藏地图上的标记点，设置会跨地图保留。</p>
+      <div class="filter-list" id="filter-list"></div>
+    </aside>
+  </div>
+
+  <script src="web/app.js"></script>
+</body>
+</html>
