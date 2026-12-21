@@ -2,7 +2,7 @@
 window.OverlayHotkeys=(()=>{
  const actions=['toggle_lock','toggle_hidden','opacity_up','opacity_down'];
  const labels=['鼠标穿透','隐藏 / 显示','增加不透明度','增加透明度'];
- const modifiers=['Alt+Shift','Ctrl+Alt','Ctrl+Shift','Ctrl+Alt+Shift','Ctrl','Alt'];
+ const modifiers=['','Alt+Shift','Ctrl+Alt','Ctrl+Shift','Ctrl+Alt+Shift','Ctrl','Alt'];
  const keys=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',...'0123456789',...Array.from({length:11},(_,i)=>'F'+(i+1)),'Up','Down','Left','Right','PageUp','PageDown','Home','End','Insert','Delete'];
  const keyLabels={Up:'↑',Down:'↓',Left:'←',Right:'→'};
  const el=id=>document.getElementById(id);let dirty=false,saving=false,current=null,poll=null;
@@ -19,7 +19,7 @@ window.OverlayHotkeys=(()=>{
  }
  async function load(){try{const response=await fetch('/api/overlay/hotkeys');if(!response.ok)throw Error();sync(await response.json());}catch{el('hotkey-status').textContent=t('无法读取快捷键设置，请检查本地服务');}}
  async function save(){
-  const bindings=Object.fromEntries(actions.map(a=>[a,el('hk-'+a+'-mods').value+'+'+el('hk-'+a+'-key').value]));
+  const bindings=Object.fromEntries(actions.map(a=>[a,[el('hk-'+a+'-mods').value,el('hk-'+a+'-key').value].filter(Boolean).join('+')]));
   if(new Set(Object.values(bindings)).size!==actions.length){el('hotkey-status').textContent=t('快捷键不能重复，请为每项选择不同组合');return;}
   saving=true;if(current)sync(current);el('hotkey-status').textContent=t('正在应用快捷键…');
   try{
@@ -34,13 +34,13 @@ window.OverlayHotkeys=(()=>{
   const label=document.createElement('span');label.id='hk-'+action+'-label';label.textContent=t(labels[i]);row.append(label);
   for(const [suffix,values] of [['mods',modifiers],['key',keys]]){
    const select=document.createElement('select');select.id='hk-'+action+'-'+suffix;select.setAttribute('aria-label',t(labels[i])+' '+t(suffix==='mods'?'组合键':'按键'));
-   for(const value of values){const option=document.createElement('option');option.value=value;option.textContent=keyLabels[value]||value;select.append(option);}
+   for(const value of values){const option=document.createElement('option');option.value=value;option.textContent=keyLabels[value]||value||t('无修饰键');select.append(option);}
    select.onchange=()=>{dirty=true;el('hotkey-status').textContent=t('修改后点击保存快捷键');};row.append(select);
   }
   el('hotkey-fields').append(row);
  }
  el('hotkey-save').onclick=save;
  el('hotkey-defaults').onclick=()=>{if(current){fill(current.defaults);dirty=true;save();}};
- window.addEventListener('languagechange',()=>{actions.forEach((a,i)=>{el('hk-'+a+'-label').textContent=t(labels[i]);for(const suffix of ['mods','key'])el('hk-'+a+'-'+suffix).setAttribute('aria-label',t(labels[i])+' '+t(suffix==='mods'?'组合键':'按键'));});if(current)sync(current);});
+ window.addEventListener('languagechange',()=>{actions.forEach((a,i)=>{el('hk-'+a+'-label').textContent=t(labels[i]);for(const suffix of ['mods','key'])el('hk-'+a+'-'+suffix).setAttribute('aria-label',t(labels[i])+' '+t(suffix==='mods'?'组合键':'按键'));const empty=el('hk-'+a+'-mods').querySelector('option[value=""]');if(empty)empty.textContent=t('无修饰键');});if(current)sync(current);});
  load();return {sync};
 })();

@@ -146,6 +146,13 @@ class Handler(SimpleHTTPRequestHandler):
                 if not isinstance(data,dict):raise ValueError('无效悬浮窗状态')
                 return self.json(overlay.set_visibility(data.get('hidden')))
             except (ValueError,OSError,TypeError) as e:return self.json({'error':str(e)},400)
+        if self.path=='/api/overlay/select':
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<4096:raise ValueError('无效候选选择')
+                data=json.loads(self.rfile.read(n))
+                return self.json(overlay.select_candidate(data))
+            except (ValueError,OSError,TypeError) as e:return self.json({'error':str(e)},400)
         if self.path in ('/api/overlay/hotkeys','/api/overlay/hotkeys/report'):
             try:
                 n=int(self.headers.get('Content-Length','0'))

@@ -135,8 +135,8 @@ $('point-size').onchange=()=>{
  try{localStorage.setItem('aniimo-point-size',value);}catch(e){}
  draw();publishOverlay(true);
 };
-let overlayEnabled=false,overlayHidden=false,overlayMode='float',overlayMapView=false,overlayToggleKey='',overlaySending=false,overlayLastSent=0,overlayPending=false,overlayTimer=null;
-try{if(localStorage.getItem('aniimo-overlay-mode')==='cover')overlayMode='cover';}catch(e){}
+let overlayEnabled=false,overlayHidden=false,overlayToggleKey='',overlaySending=false,overlayLastSent=0,overlayPending=false,overlayTimer=null;
+let overlayCandidateData=[],overlayCandidates=[],overlayCandidateIndex=0,overlayChoosing=false,overlaySelectionSerial=0;
 let overlayBaseCache=null,overlaySentKey='',overlayBaseSerial=0,webBaseKey='';
 const webBase=document.createElement('canvas');
 function mapContentKey(){return JSON.stringify([current?.id,mapLoadVersion,pointImages.size,pointIconScale,[...enabled].sort(),I18N.language,regionBounds(),journal.pickedRevision,$('hide-picked').checked,lootMarks.filter(m=>m.map===current?.id)]);}
@@ -213,18 +213,9 @@ function overlayButton(){
  const key=overlayToggleKey||'Alt+Shift+H';
  $('overlay').textContent=t(overlayEnabled?'关闭悬浮窗':'游戏悬浮窗');
  $('overlay').setAttribute('aria-pressed',String(overlayEnabled));
- $('overlay-toggle').hidden=!overlayEnabled||overlayMode==='cover';
+ $('overlay-toggle').hidden=!overlayEnabled;
  $('overlay-toggle').textContent=t(overlayHidden?'显示悬浮窗':'隐藏悬浮窗');
- if(overlayMode==='cover'){
-   $('overlay-hint').textContent=overlayEnabled?(overlayMapView?t('覆盖地图模式 · 已开启，当前正在显示'):t('覆盖地图模式 · 已开启，等待打开游戏大地图')):t('覆盖地图模式 · 打开游戏大地图时自动全屏显示，关闭地图后隐藏');
- }else{
-   $('overlay-hint').textContent=overlayEnabled?(overlayHidden?t('悬浮窗已隐藏，按快捷键显示'):t('悬浮窗已显示，按快捷键隐藏或显示'))+' ('+key+')':t('置顶半透明地图 · 默认隐藏，按快捷键显示 / 隐藏');
- }
-}
-function setMapView(active){
- active=!!active;
- if(overlayMapView===active)return;
- overlayMapView=active;overlayButton();publishOverlay(true);
+ $('overlay-hint').textContent=overlayEnabled?(overlayHidden?t('悬浮窗已隐藏，按快捷键显示'):t('悬浮窗已显示，按快捷键隐藏或显示'))+' ('+key+')':t('置顶半透明地图 · 默认隐藏，按快捷键显示 / 隐藏');
 }
 async function publishOverlay(force=false){
  if(!overlayEnabled){clearTimeout(overlayTimer);overlayTimer=null;return;}
@@ -256,7 +247,8 @@ async function publishOverlay(force=false){
      if(confirmed&&result.position){const [x,y]=project(result.position);player={x,y,held:!!result.held,label:t(result.held?'你·上次':result.position_source==='auto'?'你':'手动'),polygon:(result.polygon||[]).map(project)};}
      title=current.name+(!confirmed?' · 地图预览 · 尚未确认':result.held?(recoveryActive?' · 正在重新定位':' · 保留上次位置'):result.position?' · 你的位置':' · 等待角色定位');
    }
-   const payload={map_key:mapKey,player,navigation,title:t(title),language:I18N.language,mode:overlayMode,map_view:overlayMapView,cover:nativeRect||null};
+   const payload={map_key:mapKey,player,navigation,title:t(title),language:I18N.language,
+     candidates:overlayCandidates,candidate_index:overlayCandidateIndex,choosing:overlayChoosing,selection_serial:overlaySelectionSerial};
    if(mapKey!==overlaySentKey||!dungeon)payload.image=image;
    const response=await fetch('/api/overlay/frame',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    if(!response.ok)throw Error('悬浮窗同步失败');
@@ -274,15 +266,25 @@ $('overlay-toggle').onclick=async()=>{
  try{const response=await fetch('/api/overlay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'toggle'})});const state=await response.json();if(!response.ok)throw Error(state.error);setTimeout(refresh,650);}
  catch(e){$('overlay-hint').textContent='悬浮窗暂未同步，请检查本地服务。';}finally{$('overlay-toggle').disabled=false;}
 };
-$('overlay-mode').value=overlayMode;
-$('overlay-mode').onchange=e=>{
- overlayMode=e.target.value==='cover'?'cover':'float';
- try{localStorage.setItem('aniimo-overlay-mode',overlayMode);}catch(err){}
- overlayButton();publishOverlay(true);
-};
 async function overlayStatus(){
- try{const response=await fetch('/api/overlay');if(response.ok){const state=await response.json();const key=state.hotkeys?.active?.toggle_hidden||state.hotkeys?.bindings?.toggle_hidden;if(key)overlayToggleKey=key;window.OverlayHotkeys?.sync(state.hotkeys);const justOpened=!overlayEnabled&&state.enabled;overlayEnabled=state.enabled;overlayHidden=!!state.hidden;overlayButton();if(justOpened){overlaySentKey='';await publishOverlay(true);}}}
- catch(e){}setTimeout(overlayStatus,2500);
+ try{
+  const response=await fetch('/api/overlay');
+  if(response.ok){
+   const state=await response.json();
+   const key=state.hotkeys?.active?.toggle_hidden||state.hotkeys?.bindings?.toggle_hidden;if(key)overlayToggleKey=key;
+   window.OverlayHotkeys?.sync(state.hotkeys);
+   const justOpened=!overlayEnabled&&state.enabled;
+   overlayEnabled=state.enabled;overlayHidden=!!state.hidden;overlayButton();
+   if(!state.enabled)overlaySelectionSerial=0;
+   if(state.selection&&state.selection.serial>overlaySelectionSerial){
+     const sel=state.selection;overlaySelectionSerial=sel.serial;
+     const candidate=overlayCandidateData.find(c=>c.id===sel.id)||overlayCandidateData[sel.index];
+     if(candidate)await chooseCandidate(candidate);
+   }
+   if(justOpened){overlaySentKey='';await publishOverlay(true);}
+  }
+ }catch(e){}
+ setTimeout(overlayStatus,overlayEnabled?500:2500);
 }
 // Display regions are approximate island extents on the shared atlas, not game boundaries.
 const seaRegions=[
@@ -331,6 +333,21 @@ function rememberPosition(candidate){
   }
   tracking={id:candidate.id,position:candidate.position,scale:candidate.minimap_scale};trackedAt=Date.now();lastKnown={...candidate};
  }else if(candidate&&lastKnown?.id!==candidate.id){tracking=null;lastKnown=null;}
+}
+async function chooseCandidate(c){
+ if(!c?.id)return;
+ try{
+  generation++;manualMap=c;
+  await loadMap(c.id);
+  result=c;confirmMap(c);rememberPosition(c);
+  $('result').textContent='已手动确认 · '+c.name;
+  $('position-status').textContent=c.position?'已定位角色 · 可关闭大地图继续追踪':'已确认地图，请在大地图上标记角色位置';
+  $('reason').textContent='已手动确认地图；如与实际不符，可在下方改选其他候选。';
+  $('candidates').querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b.dataset.id===c.id));
+  overlayChoosing=false;
+  const i=overlayCandidateData.findIndex(x=>x.id===c.id);if(i>=0)overlayCandidateIndex=i;
+  draw();publishOverlay(true);
+ }catch(e){notice(e.message);}
 }
 function holdPosition(){journal.pause();routeFollower.pause();if(!lastKnown)return false;result={...lastKnown,held:true,polygon:[]};$('position-status').textContent='位置暂未更新 · 保留上次位置';$('result').textContent='位置保留 · '+lastKnown.name;$('reason').textContent=`画面暂时无法定位，按仍在原处显示。上次定位 ${Math.max(0,Math.floor((Date.now()-trackedAt)/1000))} 秒前；地图恢复后自动继续。`;return true;}
 const temp=document.createElement('canvas'), tc=temp.getContext('2d');
@@ -447,7 +464,7 @@ function markerPosition(p,z,scale=1){
  return overlap?{...p,x:p.x+26*scale/z,y:p.y+12*scale/z}:p;
 }
 function drawMarker(p,style,ctx,zoom,markerScale=1){if(style.point){ctx.save();if(current&&journal.picked(current.id,p))ctx.globalAlpha=.28;const placed=markerPosition(p,zoom,markerScale);if(placed!==p){ctx.strokeStyle='#ffe9b099';ctx.lineWidth=1/zoom;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(placed.x,placed.y);ctx.stroke();}drawOriginalPoint(placed,style,ctx,zoom,markerScale);ctx.restore();return;}const {color}=style;const size=style.size*1.4*markerScale;ctx.save();ctx.translate(p.x,p.y);ctx.scale(1/zoom,1/zoom);ctx.shadowColor='#0009';ctx.shadowBlur=3;ctx.fillStyle='#101b25b8';ctx.strokeStyle=color;ctx.lineWidth=1.15;ctx.beginPath();ctx.arc(0,0,size/2,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;const s=(size-5)/24;ctx.scale(s,s);ctx.translate(-12,-12);ctx.lineWidth=1.9;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke(iconPaths[style.icon]);ctx.restore();if(style.label){ctx.save();ctx.font=`600 ${11*Math.max(.75,markerScale)/zoom}px sans-serif`;ctx.lineWidth=3/zoom;ctx.strokeStyle='#0b141e';ctx.strokeText(t(style.label),p.x+(size/2+5)/zoom,p.y+4/zoom);ctx.fillStyle=color;ctx.fillText(t(style.label),p.x+(size/2+5)/zoom,p.y+4/zoom);ctx.restore();}}
-function newRun(){confirmedMapId=null;manualMap=null;resetNavigation();lastFullFrameAt=-Infinity;resetLoot();seaView='auto';$('sea-region').value='auto';history=[];lastSignature=null;result=null;tracking=null;lastKnown=null;trackedAt=0;generation++;$('position-status').textContent='先开大地图校准，再用小地图追踪';$('result').textContent='新一局 · 等待主门附近地图';$('reason').textContent='从黄门进入后打开地图，探索更多房间以缩小候选。';$('candidates').replaceChildren();$('candidates').classList.remove('ambiguous');draw();}
+function newRun(){confirmedMapId=null;manualMap=null;resetNavigation();lastFullFrameAt=-Infinity;resetLoot();seaView='auto';$('sea-region').value='auto';history=[];lastSignature=null;result=null;tracking=null;lastKnown=null;trackedAt=0;generation++;$('position-status').textContent='先开大地图校准，再用小地图追踪';$('result').textContent='新一局 · 等待主门附近地图';$('reason').textContent='从黄门进入后打开地图，探索更多房间以缩小候选。';$('candidates').replaceChildren();$('candidates').classList.remove('ambiguous');overlayCandidates=[];overlayCandidateData=[];overlayCandidateIndex=0;overlayChoosing=false;draw();}
 function notice(text){$('reason').textContent=text;}
 async function loadMap(id){
  const requestVersion=++mapLoadVersion;if(current?.id!==id){clearRoute();selectedPoint=null;}
@@ -513,7 +530,7 @@ function stop(){
  captureEpoch++;running=false;clearTimeout(timer);
  matchController?.abort();currentCaptureAt=0;
  if(nativeSession){const session=nativeSession;nativeSession=null;fetch('/api/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'stop',session}),keepalive:true}).catch(()=>{});}
- nativeRect=null;setMapView(false);manualMap=null;
+ nativeRect=null;overlayCandidates=[];overlayCandidateData=[];overlayCandidateIndex=0;overlayChoosing=false;manualMap=null;
  $('native-start').disabled=false;
 timer=null;journal.pause();routeFollower.pause();navRequest++;if(lastKnown)holdPosition();
  frame=null;
@@ -630,7 +647,7 @@ async function identify(forceFull=false){
  }
  recoveryActive=!!out.recovering;updateLoot(out);
  if(out.method==='minimap'){
-   setMapView(false);
+   overlayCandidates=[];overlayCandidateData=[];overlayCandidateIndex=0;overlayChoosing=false;
    if(out.status==='paused'){showTrackingPaused();draw();return;}
    result=out.status==='matched'?out.candidates[0]:null;
    $('position-status').textContent=result?'小地图追踪中 · 每帧重新定位':'小地图定位暂停';
@@ -640,7 +657,7 @@ async function identify(forceFull=false){
    draw();return;
  }
  $('position-status').textContent='正在确认地图与位置';
- if(out.status==='loading'){if(!holdPosition())notice('地图索引仍在准备，稍后再识别。');draw();return;}
+ if(out.status==='loading'){overlayCandidates=[];overlayCandidateData=[];overlayCandidateIndex=0;overlayChoosing=false;if(!holdPosition())notice('地图索引仍在准备，稍后再识别。');draw();return;}
  if(out.status==='matched'){confirmMap(out.candidates?.[0]);g=generation;}
  const tallies=evidence(out,sig);result=out.status==='matched'?out.candidates[0]:null;
  const ranked=[...(out.candidates||[])].sort((a,b)=>(tallies.get(b.id)?.value||0)-(tallies.get(a.id)?.value||0));
@@ -658,36 +675,38 @@ async function identify(forceFull=false){
  const ambiguous=out.status!=='matched'&&out.status!=='loading'&&!!out.ambiguous;
  const manual=!!result&&!!manualMap&&result.id===manualMap.id&&out.status!=='matched';
  if(result){confirmMap(result);g=generation;rememberPosition(result);}
+ const visibleCandidates=ranked.slice(0,5);
+ overlayCandidateData=manual&&manualMap&&!visibleCandidates.some(c=>c.id===manualMap.id)?[manualMap,...visibleCandidates].slice(0,5):visibleCandidates;
+ overlayCandidates=overlayCandidateData.map(c=>({id:c.id,name:c.name}));
+ const shownCandidateId=(result||leader)?.id;
+ const shownIndex=overlayCandidateData.findIndex(c=>c.id===shownCandidateId);
+ overlayCandidateIndex=shownIndex>=0?shownIndex:0;
+ overlayChoosing=ambiguous&&!manual&&overlayCandidates.length>1;
  $('position-status').textContent=result?.position?(out.position_source==='manual'?'手动位置 · 点重置恢复自动追踪':'已定位角色 · 可关闭大地图继续追踪'):out.position_source==='auto'?'已看到箭头，但尚未确认地图位置':'当前画面无法定位角色';
  $('result').textContent=result?(manual?'已手动确认 · ':accumulated?'探索推测 · ':'当前匹配 · ')+result.name:ambiguous?'评分相近，请选择地图':out.status==='uncertain'?'仍有多个候选':'当前画面无法确认';
  const pickPrompt=ambiguous&&!manual?'评分相近（前 '+(out.close_count||2)+' 名）：请从下方候选中选择正确的地图，点一下即可确认。':null;
  const baseReason=manual?'已手动确认地图；如与实际不符，可在下方改选其他候选。':pickPrompt||(accumulated?'连续探索更支持这张地图，仍请核对主门和岔路。':out.reason);
  $('reason').textContent=baseReason+` 已记录 ${history.length} 个有变化的探索画面。`;
- $('candidates').replaceChildren();$('candidates').classList.toggle('ambiguous',ambiguous);let moreCandidates=null;
- for(const [index,c] of ranked.entries()){
+ $('candidates').replaceChildren();$('candidates').classList.toggle('ambiguous',ambiguous);
+ for(const [index,c] of overlayCandidateData.entries()){
   const tally=tallies.get(c.id),b=document.createElement('button');
   const detail=c.method==='doors'?`两门＋地形 ${Math.round(c.score)}分`:`评分 ${Number(c.score).toFixed(1)} · ${c.inliers} 个吻合特征`;
   const rank=document.createElement('span');rank.className='candidate-rank';rank.textContent=String(index+1).padStart(2,'0');
   const content=document.createElement('span'),title=document.createElement('span'),meta=document.createElement('span');
   title.className='candidate-title';title.textContent=c.name;
   meta.className='candidate-meta';meta.textContent=`${detail} · 历史首选 ${tally?.frames||0} 次`;
-  content.append(title,meta);b.append(rank,content);b.classList.toggle('chosen',!!manualMap&&manualMap.id===c.id);
+  content.append(title,meta);b.append(rank,content);b.dataset.id=c.id;b.classList.toggle('chosen',!!manualMap&&manualMap.id===c.id);
   b.title='地形分是相对匹配指标，不代表正确概率。';
-  b.onclick=async()=>{try{generation++;manualMap=c;await loadMap(c.id);result=c;confirmMap(c);rememberPosition(c);$('result').textContent='已手动确认 · '+c.name;$('position-status').textContent=c.position?'已定位角色 · 可关闭大地图继续追踪':'已确认地图，请在大地图上标记角色位置';draw();}catch(e){notice(e.message);}};
-  if(index===0||ambiguous||manualMap){$('candidates').append(b);}
-  else{
-   if(!moreCandidates){moreCandidates=document.createElement('details');moreCandidates.className='more-candidates';const summary=document.createElement('summary');summary.textContent='其余 '+(ranked.length-1)+' 个候选';moreCandidates.append(summary);$('candidates').append(moreCandidates);}
-   moreCandidates.append(b);
-  }
+  b.onclick=()=>chooseCandidate(c);
+  $('candidates').append(b);
  }
  if(!result)holdPosition();
  const displayed=result||leader;
  if(displayed&&current?.id!==displayed.id)await loadMap(displayed.id);
  if(!result&&leader){$('result').textContent='候选预览 · '+leader.name;$('reason').textContent+=' 当前仅预览候选，确认该地图可点击候选卡片开始追踪。';}
  if(!realtimeTracking){if(result&&!result.held)$('position-status').textContent='大地图位置已更新 · 实时定位已关闭';else showTrackingPaused();}
- if((out.candidates?.[0]?.id||'').startsWith('sanctum-'))setMapView(true);
  draw();
- }catch(e){if(g!==generation)return;nativeRetryAfter=performance.now()+1000;if(nativeSession&&e.status===400)stop();recoveryActive=false;result=null;holdPosition();notice('识别暂不可用：'+e.message);draw();}finally{busy=false;}
+ }catch(e){if(g!==generation)return;nativeRetryAfter=performance.now()+1000;if(nativeSession&&e.status===400)stop();recoveryActive=false;result=null;overlayCandidates=[];overlayCandidateData=[];overlayCandidateIndex=0;overlayChoosing=false;holdPosition();notice('识别暂不可用：'+e.message);draw();}finally{busy=false;}
 }
 $('once').onclick=()=>identify(true);$('fit').onclick=()=>{if(isSea()){seaView='all';$('sea-region').value='all';}fit();};
 for(const r of seaRegions){const o=document.createElement('option');o.value=r.id;o.textContent=r.name;$('sea-region').append(o);}

@@ -27,9 +27,9 @@ The language menu switches instantly without resetting the current map or player
 - Use **− / +** to change opacity. Size, position and opacity are saved automatically.
 - **Alt+Shift+M** toggles click-through; unlock it before moving or resizing.
 - **Alt+Shift+H** shows or hides the overlay; every time the overlay is enabled it starts hidden, while recognition and tracking continue in the background.
-- **Display mode** switches between **Floating window** (shortcut-controlled, the default) and **Cover game map** (auto-sizes to the game window's client area while the in-game map is open, click-through, no title bar; hides when the map closes). Your choice is saved in the browser.
+- Matching lists the five highest-scoring candidates (first one previewed by default). Pick one on the page, or use the `◀ n/total ▶` bar under the overlay title bar and click its arrows. When close scores need confirmation, the overlay temporarily disables click-through; if it was hidden, it appears just for the choice and then restores its previous hidden/click-through state. An already-visible overlay stays visible. Leave a shortcut's modifiers set to **No modifier** to trigger it with a single key (that key is captured by the overlay while open and no longer reaches the game).
 - **Alt+Shift+Up / Down** makes the overlay more opaque / more transparent.
-- Expand **Keyboard shortcuts** below **Game overlay** to change all four combinations. Save applies immediately while the overlay is open, and preferences persist across restarts. If a combination is unavailable, the previous working shortcuts are restored and the page shows the conflict. **Restore defaults** resets these four shortcuts.
+- Expand **Keyboard shortcuts** below **Game overlay** to change all four bindings; modifiers are optional (**No modifier** gives a single-key shortcut). Save applies immediately while the overlay is open, and preferences persist across restarts. If a combination is unavailable, the previous working shortcuts are restored and the page shows the conflict. **Restore defaults** resets these four shortcuts.
 
 ## Features and limits
 

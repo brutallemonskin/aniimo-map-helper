@@ -21,6 +21,7 @@ WIDTH, HEIGHT = 520, 420
 DISPLAY_SCALE = 2.1
 WINDOW_WIDTH, WINDOW_HEIGHT = round(WIDTH * DISPLAY_SCALE), round(HEIGHT * DISPLAY_SCALE)
 BAR = 36
+CHOICE_BAR = 34
 FONT_PATH = 'C:/Windows/Fonts/msyh.ttc'
 SETTINGS = Path(__file__).resolve().parent/'overlay-settings.json'
 
@@ -147,10 +148,25 @@ def paint_player(source,state):
     d.text((x+14*ink,y-6*ink),player['label'],font=font,fill='white',stroke_width=max(1,round(2*ink)),stroke_fill='#111b29')
 
 
+def candidate_list(state):
+    raw=state.get('candidates')
+    return raw if isinstance(raw,list) else []
+
+
+def candidate_index(state,candidates):
+    index=state.get('candidate_index',0)
+    return index if type(index) is int and 0<=index<len(candidates) else 0
+
+
+def choice_height(state):
+    return CHOICE_BAR if len(candidate_list(state))>1 else 0
+
+
 def layout_height(state):
-    if not state.get('image'):return HEIGHT
+    extra=choice_height(state)
+    if not state.get('image'):return HEIGHT+extra
     source=prepared_layers(state['image'])[0]
-    return BAR+max(1,round(WIDTH*source.height/source.width))
+    return BAR+extra+max(1,round(WIDTH*source.height/source.width))
 
 
 def window_size(width, height, screen_width, screen_height):
@@ -165,6 +181,8 @@ def render(state, opacity=190, locked=False, hotkeys=True, width=WIDTH, height=N
     scale=width/WIDTH
     height=height or round(layout_height(state)*scale)
     bar=round(BAR*scale)
+    cb=round(choice_height(state)*scale)
+    top=bar+cb
     image=Image.new('RGBA',(width,height),(9,18,25,0 if state.get('image') else opacity))
     draw=ImageDraw.Draw(image)
     font=ImageFont.truetype(FONT_PATH,max(1,round(14*scale)))
@@ -177,19 +195,34 @@ def render(state, opacity=190, locked=False, hotkeys=True, width=WIDTH, height=N
     draw.text((12*scale,9*scale),title,font=font,fill='#e4f4ef')
     for x,text in [(WIDTH-148,'−'),(WIDTH-117,'+'),(WIDTH-87,'Lock' if en else '穿透'),(WIDTH-29,'×')]:
         draw.text((x*scale,8*scale),text,font=font,fill='#86e4c4')
+    if cb:
+        candidates=candidate_list(state);idx=candidate_index(state,candidates)
+        choosing=bool(state.get('choosing'))
+        draw.rectangle((0,bar,width,top),fill=(24,60,72,240) if choosing else (13,27,35,228))
+        draw.line((0,bar,width,bar),fill=(58,116,126,220),width=max(1,round(scale)))
+        cy=bar+cb//2
+        size=max(3,round(7*scale));tip=16*scale
+        draw.polygon([(tip,cy),(tip+size*1.4,cy-size),(tip+size*1.4,cy+size)],fill='#86e4c4')
+        draw.polygon([(width-tip,cy),(width-tip-size*1.4,cy-size),(width-tip-size*1.4,cy+size)],fill='#86e4c4')
+        name=candidates[idx].get('name','') if isinstance(candidates[idx],dict) else ''
+        label=f'{idx+1}/{len(candidates)} · {name}'
+        if choosing:label=('Choose map: ' if en else '请选择地图：')+label
+        maxwidth=max(1,width-76*scale)
+        while len(label)>4 and draw.textlength(label,font=small)>maxwidth:label=label[:-1]
+        draw.text((width/2,cy),label,font=small,fill='#e4f4ef',anchor='mm')
     raw=state.get('image')
     if raw:
         # Resize the original map directly to physical pixels, once per size.
-        source=translucent_map(raw,width,max(1,height-bar),opacity).copy()
+        source=translucent_map(raw,width,max(1,height-top),opacity).copy()
         # Dynamic graphics are rendered at the same physical resolution.
         paint_navigation(source,state)
         paint_player(source,state)
         # Apply the same opacity to dynamic marks as to the cached base.
         source.putalpha(source.getchannel('A').point(lambda a:min(a,opacity)))
-        image.paste(source,(0,bar))
+        image.paste(source,(0,top))
     else:
-        draw.text((90*scale,174*scale),('Open the full game map to begin' if en else '打开游戏大地图，识别后自动显示'),font=font,fill='#d1e1e3')
-        draw.text((98*scale,207*scale),('Keep the helper and capture running' if en else '请保持助手页面和画面读取开启'),font=small,fill='#9db1ba')
+        draw.text((90*scale,top+round((height-top)*.36)),('Open the full game map to begin' if en else '打开游戏大地图，识别后自动显示'),font=font,fill='#d1e1e3')
+        draw.text((98*scale,top+round((height-top)*.45)),('Keep the helper and capture running' if en else '请保持助手页面和画面读取开启'),font=small,fill='#9db1ba')
     if not locked:
         # Nonzero alpha keeps the resize border hittable over transparent voids.
         edge=Image.new('L',image.size);ImageDraw.Draw(edge).rectangle((0,0,width-1,height-1),outline=1,width=max(1,round(12*scale)))
@@ -287,6 +320,7 @@ def main(smoke=False):
     float_position = None
     screen_width, screen_height = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
     visibility = queue.Queue(maxsize=2)
+    selections = queue.Queue(maxsize=4)
     window_width,window_height=WINDOW_WIDTH,WINDOW_HEIGHT
     logical_height=HEIGHT
     maximum_width=max(364,min(2080,user.GetSystemMetrics(0),round((user.GetSystemMetrics(1)-60)*WIDTH/HEIGHT)))
@@ -311,9 +345,12 @@ def main(smoke=False):
         try: visibility.put_nowait(bool(hidden))
         except queue.Full: pass
 
+    def choosing_now():
+        return mode=='float' and bool(state.get('choosing'))
+
     def sync_click_through():
         style=user.GetWindowLongPtrW(hwnd,-20)
-        want=locked or mode=='cover'
+        want=(locked and not choosing_now()) or mode=='cover'
         new=style|0x20 if want else style&~0x20
         if new!=style:user.SetWindowLongPtrW(hwnd,-20,new)
 
@@ -365,9 +402,11 @@ def main(smoke=False):
             im=render_cover(state,opacity,width,height)
         else:
             width,height=window_width,window_height
+            candidates_json=json.dumps(state.get('candidates'),sort_keys=True,separators=(',',':')) if state.get('candidates') else ''
             stamp=(state.get('version'),state.get('map_key'),state.get('title'),state.get('language'),
                    bool(state.get('updated') and time.time()-state['updated']>4),
-                   opacity,locked,hotkeys,applied_revision,width,height,mode,map_view,cover_geometry)
+                   opacity,locked,hotkeys,applied_revision,width,height,mode,map_view,cover_geometry,
+                   candidates_json,state.get('candidate_index'),bool(state.get('choosing')))
             if stamp==last_paint:return
             im=render(state,opacity,locked,hotkeys,width=width,height=height)
         # Layered windows require premultiplied BGRA pixels.
@@ -404,14 +443,14 @@ def main(smoke=False):
         if mode=='cover': return
         end_drag()
         hidden = not hidden
-        if hidden:
-            user.ShowWindow(hwnd, 0)
-            window_visible=False
-        else:
+        if (not hidden) or choosing_now():
             user.ShowWindow(hwnd, 4)
             user.SetWindowPos(hwnd, W.HWND(-1), 0, 0, 0, 0, 0x13)
             window_visible=True
             paint()
+        else:
+            user.ShowWindow(hwnd, 0)
+            window_visible=False
         report_visibility()
 
     def begin_drag(kind,point,rect):
@@ -502,14 +541,15 @@ def main(smoke=False):
             x=max(vx,min(vx+vw-window_width,rect.left))
             y=max(vy,min(vy+vh-window_height,rect.top))
             user.SetWindowPos(hwnd,W.HWND(-1),x,y,window_width,window_height,0x10)
-        if hidden:
+        choosing=choosing_now()
+        if hidden and not choosing:
             if window_visible:user.ShowWindow(hwnd,0);window_visible=False
         else:
             if not window_visible:
                 user.ShowWindow(hwnd,4);window_visible=True
                 user.SetWindowPos(hwnd,W.HWND(-1),0,0,0,0,0x13)
         sync_click_through()
-        if not hidden:paint()
+        if (not hidden) or choosing:paint()
 
     @WNDPROC
     def proc(handle, msg, wp, lp):
@@ -517,14 +557,22 @@ def main(smoke=False):
         try:
             if msg == 0x21: return 3  # MA_NOACTIVATE: do not steal focus from the game.
             if msg == 0x201:
-                if locked or mode=='cover':return 0
+                if (locked and not choosing_now()) or mode=='cover':return 0
                 px,py=lp&0xffff,(lp>>16)&0xffff
+                x,y=px*WIDTH/window_width,py*logical_height/window_height
+                candidates=candidate_list(state)
+                if len(candidates)>1 and BAR<=y<BAR+CHOICE_BAR:
+                    idx=candidate_index(state,candidates)
+                    target=(idx-1)%len(candidates) if x<52 else (idx+1)%len(candidates) if x>WIDTH-52 else None
+                    if target is not None:
+                        try:selections.put_nowait(target)
+                        except queue.Full:pass
+                    return 0
                 edges=hit_edges(px,py,window_width,window_height)
                 p,r=W.POINT(),W.RECT()
                 user.GetCursorPos(C.byref(p));user.GetWindowRect(handle,C.byref(r))
                 if edges:
                     begin_drag(edges,p,r);return 0
-                x,y=px*WIDTH/window_width,py*logical_height/window_height
                 if y < BAR:
                     if x > WIDTH-42: user.DestroyWindow(handle)
                     elif x > WIDTH-100: toggle_lock()
@@ -540,7 +588,7 @@ def main(smoke=False):
                 check_drag()
                 move_drag()
                 return 0
-            if msg == 0x20 and not locked and mode!='cover':
+            if msg == 0x20 and (not locked or choosing_now()) and mode!='cover':
                 p,r=W.POINT(),W.RECT();user.GetCursorPos(C.byref(p));user.GetWindowRect(handle,C.byref(r))
                 edges=hit_edges(p.x-r.left,p.y-r.top,window_width,window_height)
                 cursor=32642 if edges in ('lt','rb') else 32643 if edges in ('rt','lb') else 32644 if edges in ('l','r') else 32645 if edges in ('t','b') else 32512
@@ -599,8 +647,17 @@ def main(smoke=False):
             toggle_lock(); assert not user.GetWindowLongPtrW(hwnd, -20) & 0x20
 
     def poll():
-        cached={};pending_report=None;pending_vis=None
+        cached={};pending_report=None;pending_vis=None;pending_selection=None
         while not finished.is_set():
+            try:pending_selection=selections.get_nowait()
+            except queue.Empty:pass
+            if pending_selection is not None:
+                try:
+                    request=urllib.request.Request('http://127.0.0.1:'+os.environ.get('ANIIMO_PORT','18731')+'/api/overlay/select',
+                        data=json.dumps({'index':pending_selection}).encode(),headers={'Content-Type':'application/json'})
+                    with urllib.request.urlopen(request,timeout=2):pass
+                except Exception:pass
+                pending_selection=None
             try:
                 query=urllib.parse.urlencode({'image_key':cached.get('map_key','')})
                 with urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('ANIIMO_PORT','18731')+'/api/overlay/frame?'+query, timeout=2) as reply:
