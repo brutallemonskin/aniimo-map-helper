@@ -202,7 +202,11 @@ const I18N = (() => {
   '地图或小地图没认出来时，自动把当时画面和识别结果存到本机 user-data/match-failures/，方便攒一批后导出排查。不会上传。':'When full-map or minimap matching is not confirmed, the frame and result are saved locally under user-data/match-failures/ for later debugging. Nothing is uploaded.',
   '稀有宝箱':'Rare chests','可挖掘物':'Diggable spots','可破坏陶罐':'Breakable pots','区域首领':'Alpha Aniimo','欧米伽首领':'Omega Aniimo','海潮珠祭坛':'Tide Pearl Altars','幽黯魔海蝶':'Umbral Malevsera',
   '晶簇棺椁':'Crystal-Crusted Coffin','光耀石':'Gleamstone','珍宝球':'Treasure Globe','幽黯欧米伽首领':'Umbral Omega Stellarys','雷伊涡轮 Alpha':'Raye Turbo Alpha',
-  '失落地宫61':'Sanctum 61','失落地宫62':'Sanctum 62'
+  '失落地宫61':'Sanctum 61','失落地宫62':'Sanctum 62',
+  '关闭悬浮窗':'Close overlay','游戏悬浮窗':'Game overlay','显示悬浮窗':'Show overlay','隐藏悬浮窗':'Hide overlay',
+  '悬浮窗已隐藏，按快捷键显示':'Overlay hidden; press the shortcut to show','悬浮窗已显示，按快捷键隐藏或显示':'Overlay visible; press the shortcut to hide or show',
+  '置顶半透明地图 · 默认隐藏，按快捷键显示 / 隐藏':'Always-on-top translucent map · Hidden by default; shortcut shows or hides it',
+  '悬浮窗暂未同步，请检查本地服务。':'Overlay is not syncing; check the local helper.','悬浮窗未启动：':'Overlay did not start: '
  };
  const sorted=Object.keys(pairs).sort((a,b)=>b.length-a.length);
  const pattern=new RegExp(sorted.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');

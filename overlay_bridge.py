@@ -27,12 +27,15 @@ class OverlayBridge:
         self.navigation = None
         self.hotkeys = HotkeySettings(root)
         self.hotkeys_running = False
+        self.hidden = False
+        self.toggle_requested = False
 
     def status(self):
         with self.lock:
             enabled=self.process is not None and self.process.poll() is None
             if not enabled and self.hotkeys_running:self.hotkeys.stopped();self.hotkeys_running=False
-            return {'enabled': enabled,'hotkeys':self.hotkeys.status(),
+            if not enabled:self.hidden=False;self.toggle_requested=False
+            return {'enabled': enabled,'hidden':bool(self.hidden) if enabled else False,'hotkeys':self.hotkeys.status(),
                     'title': self.title, 'language': self.language, 'updated': self.updated, 'version': self.version}
 
     def start(self):
@@ -47,6 +50,8 @@ class OverlayBridge:
             self.navigation = None
             self.title = '等待识别地宫'
             self.updated = 0
+            self.hidden = True
+            self.toggle_requested = False
             self.version += 1
             self.hotkeys.started();self.hotkeys_running=True
             with (self.root / 'overlay.log').open('ab') as log:
@@ -63,10 +68,27 @@ class OverlayBridge:
                 self.process.wait(timeout=3)
             self.process = None
             self.hotkeys.stopped();self.hotkeys_running=False
+            self.hidden = False
+            self.toggle_requested = False
             self.image = None
             self.map_key = ''
             self.player = None
             self.updated = 0
+            return self.status()
+
+    def set_visibility(self, hidden):
+        if type(hidden) is not bool:
+            raise ValueError('无效悬浮窗状态')
+        with self.lock:
+            if self.status()['enabled']:
+                self.hidden = hidden
+            return self.status()
+
+    def request_toggle(self):
+        with self.lock:
+            if not self.status()['enabled']:
+                raise ValueError('悬浮窗未开启')
+            self.toggle_requested = True
             return self.status()
 
     def publish(self, payload):
@@ -118,6 +140,9 @@ class OverlayBridge:
     def snapshot(self, image_key=None):
         with self.lock:
             state={**self.status(),'map_key':self.map_key,'player':copy.deepcopy(self.player),'navigation':copy.deepcopy(self.navigation)}
+            if self.toggle_requested:
+                state['toggle']=True
+                self.toggle_requested=False
             if image_key and image_key==self.map_key and self.image:
                 state['image_unchanged']=True
             else:state['image']=base64.b64encode(self.image).decode() if self.image else None

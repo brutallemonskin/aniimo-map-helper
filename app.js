@@ -135,7 +135,7 @@ $('point-size').onchange=()=>{
  try{localStorage.setItem('aniimo-point-size',value);}catch(e){}
  draw();publishOverlay(true);
 };
-let overlayEnabled=false,overlaySending=false,overlayLastSent=0,overlayPending=false,overlayTimer=null;
+let overlayEnabled=false,overlayHidden=false,overlayToggleKey='',overlaySending=false,overlayLastSent=0,overlayPending=false,overlayTimer=null;
 let overlayBaseCache=null,overlaySentKey='',overlayBaseSerial=0,webBaseKey='';
 const webBase=document.createElement('canvas');
 function mapContentKey(){return JSON.stringify([current?.id,mapLoadVersion,pointImages.size,pointIconScale,[...enabled].sort(),I18N.language,regionBounds(),journal.pickedRevision,$('hide-picked').checked,lootMarks.filter(m=>m.map===current?.id)]);}
@@ -208,7 +208,14 @@ function paintLoot(ctx,zoom,markerScale){
 $('loot-enabled').checked=true;
 $('loot-enabled').onchange=()=>{lootEpisode=null;$('loot-status').textContent=$('loot-enabled').checked?'等待光柱出现':'自动标记已暂停';};
 $('loot-clear').onclick=()=>{lootMarks=[];draw();publishOverlay(true);};
-function overlayButton(){ $('overlay').textContent=overlayEnabled?'关闭悬浮窗':'游戏悬浮窗';$('overlay').setAttribute('aria-pressed',String(overlayEnabled)); }
+function overlayButton(){
+ const key=overlayToggleKey||'Alt+Shift+H';
+ $('overlay').textContent=t(overlayEnabled?'关闭悬浮窗':'游戏悬浮窗');
+ $('overlay').setAttribute('aria-pressed',String(overlayEnabled));
+ $('overlay-toggle').hidden=!overlayEnabled;
+ $('overlay-toggle').textContent=t(overlayHidden?'显示悬浮窗':'隐藏悬浮窗');
+ $('overlay-hint').textContent=overlayEnabled?(overlayHidden?t('悬浮窗已隐藏，按快捷键显示'):t('悬浮窗已显示，按快捷键隐藏或显示'))+' ('+key+')':t('置顶半透明地图 · 默认隐藏，按快捷键显示 / 隐藏');
+}
 async function publishOverlay(force=false){
  if(!overlayEnabled){clearTimeout(overlayTimer);overlayTimer=null;return;}
  if(overlaySending){overlayPending=true;return;}
@@ -248,11 +255,17 @@ async function publishOverlay(force=false){
 }
 $('overlay').onclick=async()=>{
  $('overlay').disabled=true;
- try{const response=await fetch('/api/overlay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:overlayEnabled?'stop':'start'})});const state=await response.json();if(!response.ok)throw Error(state.error);overlayEnabled=state.enabled;overlaySentKey='';overlayButton();await publishOverlay(true);}
+ try{const response=await fetch('/api/overlay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:overlayEnabled?'stop':'start'})});const state=await response.json();if(!response.ok)throw Error(state.error);overlayEnabled=state.enabled;overlayHidden=!!state.hidden;overlaySentKey='';overlayButton();await publishOverlay(true);}
  catch(e){$('overlay-hint').textContent='悬浮窗未启动：'+e.message;}finally{$('overlay').disabled=false;}
 };
+$('overlay-toggle').onclick=async()=>{
+ $('overlay-toggle').disabled=true;
+ const refresh=async()=>{try{const response=await fetch('/api/overlay');if(response.ok){const state=await response.json();overlayEnabled=state.enabled;overlayHidden=!!state.hidden;overlayButton();}}catch(e){}};
+ try{const response=await fetch('/api/overlay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'toggle'})});const state=await response.json();if(!response.ok)throw Error(state.error);setTimeout(refresh,650);}
+ catch(e){$('overlay-hint').textContent='悬浮窗暂未同步，请检查本地服务。';}finally{$('overlay-toggle').disabled=false;}
+};
 async function overlayStatus(){
- try{const response=await fetch('/api/overlay');if(response.ok){const state=await response.json();window.OverlayHotkeys?.sync(state.hotkeys);const justOpened=!overlayEnabled&&state.enabled;overlayEnabled=state.enabled;overlayButton();if(justOpened){overlaySentKey='';await publishOverlay(true);}}}
+ try{const response=await fetch('/api/overlay');if(response.ok){const state=await response.json();const key=state.hotkeys?.active?.toggle_hidden||state.hotkeys?.bindings?.toggle_hidden;if(key)overlayToggleKey=key;window.OverlayHotkeys?.sync(state.hotkeys);const justOpened=!overlayEnabled&&state.enabled;overlayEnabled=state.enabled;overlayHidden=!!state.hidden;overlayButton();if(justOpened){overlaySentKey='';await publishOverlay(true);}}}
  catch(e){}setTimeout(overlayStatus,2500);
 }
 // Display regions are approximate island extents on the shared atlas, not game boundaries.

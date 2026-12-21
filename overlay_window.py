@@ -241,6 +241,7 @@ def main(smoke=False):
     api(user, 'ReleaseCapture', W.BOOL, [])
     api(user, 'DestroyWindow', W.BOOL, [W.HWND])
     api(user, 'ShowWindow', W.BOOL, [W.HWND, C.c_int])
+    api(user, 'PostMessageW', W.BOOL, [W.HWND, W.UINT, W.WPARAM, W.LPARAM])
     api(user, 'RegisterHotKey', W.BOOL, [W.HWND, C.c_int, W.UINT, W.UINT])
     api(user, 'UnregisterHotKey', W.BOOL, [W.HWND, C.c_int])
     api(user, 'SetTimer', C.c_size_t, [W.HWND, C.c_size_t, W.UINT, W.LPVOID])
@@ -257,7 +258,8 @@ def main(smoke=False):
     updates = queue.Queue(maxsize=1)
     finished = threading.Event()
     state = {'title': '等待识别地宫', 'image': None}
-    opacity, locked, hidden, hotkeys = 190, False, False, False
+    opacity, locked, hidden, hotkeys = 190, False, not smoke, False
+    visibility = queue.Queue(maxsize=2)
     window_width,window_height=WINDOW_WIDTH,WINDOW_HEIGHT
     logical_height=HEIGHT
     maximum_width=max(364,min(2080,user.GetSystemMetrics(0),round((user.GetSystemMetrics(1)-60)*WIDTH/HEIGHT)))
@@ -276,6 +278,11 @@ def main(smoke=False):
     drag = None
     hwnd = None
     bindings=None;applied_revision=-1;reports=queue.Queue(maxsize=1)
+    pending_visibility=None
+
+    def report_visibility():
+        try: visibility.put_nowait(bool(hidden))
+        except queue.Full: pass
 
     def apply_hotkeys():
         nonlocal applied_revision,hotkeys,locked,hidden
@@ -286,7 +293,8 @@ def main(smoke=False):
         if locked and not hotkeys:
             end_drag();locked=False
             user.SetWindowLongPtrW(hwnd,-20,user.GetWindowLongPtrW(hwnd,-20)&~0x20)
-        if hidden and 'toggle_hidden' not in bindings.active:hidden=False;user.ShowWindow(hwnd,4)
+        if 'toggle_hidden' not in bindings.active and hidden:
+            hidden=False;user.ShowWindow(hwnd,4);report_visibility()
         if not smoke:
             try:reports.get_nowait()
             except queue.Empty:pass
@@ -337,6 +345,16 @@ def main(smoke=False):
         if was_dragging:
             user.SetTimer(hwnd,1,250,None)
             save_settings()
+
+    def toggle_hidden():
+        nonlocal hidden
+        end_drag()
+        hidden = not hidden
+        user.ShowWindow(hwnd, 0 if hidden else 4)
+        if not hidden:
+            paint()
+            user.SetWindowPos(hwnd, W.HWND(-1), 0, 0, 0, 0, 0x13)
+        report_visibility()
 
     def begin_drag(kind,point,rect):
         nonlocal drag
@@ -420,11 +438,12 @@ def main(smoke=False):
                 return 0
             if msg == 0x312:
                 if wp == 1: toggle_lock()
-                if wp == 2:
-                    end_drag()
-                    hidden = not hidden; user.ShowWindow(handle, 0 if hidden else 4)
+                if wp == 2: toggle_hidden()
                 if wp in (3,4):
                     opacity=max(80,min(245,opacity+(20 if wp==3 else -20)));paint();save_settings()
+                return 0
+            if msg == 0x8001:
+                toggle_hidden()
                 return 0
             if msg == 0x113:
                 if smoke: user.DestroyWindow(handle); return 0
@@ -467,7 +486,7 @@ def main(smoke=False):
     bindings=HotkeyBindings(lambda ident,mods,key:user.RegisterHotKey(hwnd,ident,mods,key),lambda ident:user.UnregisterHotKey(hwnd,ident))
     if smoke:state['hotkeys']={'revision':0,'bindings':DEFAULTS};apply_hotkeys()
     paint()
-    user.ShowWindow(hwnd, 4)
+    if not hidden: user.ShowWindow(hwnd, 4)
     user.SetWindowPos(hwnd, W.HWND(-1), 0, 0, 0, 0, 0x13)
     if smoke:
         style = user.GetWindowLongPtrW(hwnd, -20)
@@ -477,12 +496,13 @@ def main(smoke=False):
             toggle_lock(); assert not user.GetWindowLongPtrW(hwnd, -20) & 0x20
 
     def poll():
-        cached={};pending_report=None
+        cached={};pending_report=None;pending_vis=None
         while not finished.is_set():
             try:
                 query=urllib.parse.urlencode({'image_key':cached.get('map_key','')})
                 with urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('ANIIMO_PORT','18731')+'/api/overlay/frame?'+query, timeout=2) as reply:
                     value = json.load(reply)
+                if value.pop('toggle',False): user.PostMessageW(hwnd, 0x8001, 0, 0)
                 if value.pop('image_unchanged',False):value['image']=cached.get('image')
                 cached=value
             except Exception:
@@ -498,6 +518,15 @@ def main(smoke=False):
                         data=json.dumps(pending_report).encode(),headers={'Content-Type':'application/json'})
                     with urllib.request.urlopen(request,timeout=2):pass
                     pending_report=None
+                except Exception:pass
+            try:pending_vis=visibility.get_nowait()
+            except queue.Empty:pass
+            if pending_vis is not None:
+                try:
+                    request=urllib.request.Request('http://127.0.0.1:'+os.environ.get('ANIIMO_PORT','18731')+'/api/overlay/visibility',
+                        data=json.dumps({'hidden':pending_vis}).encode(),headers={'Content-Type':'application/json'})
+                    with urllib.request.urlopen(request,timeout=2):pass
+                    pending_vis=None
                 except Exception:pass
             finished.wait(.25)
 
