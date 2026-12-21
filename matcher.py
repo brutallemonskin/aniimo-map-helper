@@ -79,12 +79,30 @@ class Matcher:
             candidate['position_source']=answer['position_source']
         return answer
 
+    @staticmethod
+    def _annotate_candidates(answer):
+        """Flag near-tied top scores so the page can ask the user to choose."""
+        candidates = answer.get('candidates') or []
+        scores = [c.get('score') for c in candidates]
+        if len(candidates) > 1 and all(isinstance(s, (int, float)) and not isinstance(s, bool) for s in scores[:2]):
+            best, runner = scores[0], scores[1]
+            tolerance = max(1.5, best * .2)
+            answer['ambiguous'] = best - runner <= tolerance
+            answer['close_count'] = sum(1 for s in scores if best - s <= tolerance)
+        else:
+            answer['ambiguous'] = False
+            answer['close_count'] = len(candidates)
+        if answer.get('ambiguous') and answer.get('status') == 'matched':
+            answer['status'] = 'uncertain'
+            answer['reason'] = '前几名候选评分接近；请核对入口与房间，或从下方候选中选择。'
+        return answer
+
     def _match(self, im, anchor=None, outdoor_mode='egg-heist'):
         if not self.ready: return {'status':'loading', 'indexed': len(self.maps), 'error':self.error}
         with self.lock:
             door_result = self.doors.match(im, anchor)
             if door_result and door_result['candidates'][0]['score'] >= 35:
-                return door_result
+                return self._annotate_candidates(door_result)
             h,w = im.shape[:2]
             qs = min(1., 1000/max(h,w))
             small = cv2.resize(im, None, fx=qs, fy=qs)
@@ -130,4 +148,4 @@ class Matcher:
             # Strong, spatially distributed geometric support can still lock it.
             strong=bool(best and best['inliers']>=24 and best['inlier_ratio']>=.65 and best['residual']<=2.5 and all(best['inliers']>r['inliers']*1.5 for r in results[1:]))
             certain=certain or strong
-            return {'status':'matched' if certain else ('uncertain' if best else 'unknown'),'candidates':results[:3], 'reason':'局部房间可能重复；请走到岔路或扩大地图范围。' if not certain else '已匹配地图形状；请结合入口与房间核对。'}
+            return self._annotate_candidates({'status':'matched' if certain else ('uncertain' if best else 'unknown'),'candidates':results[:5], 'reason':'局部房间可能重复；请走到岔路或扩大地图范围。' if not certain else '已匹配地图形状；请结合入口与房间核对。'})

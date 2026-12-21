@@ -209,7 +209,8 @@ const I18N = (() => {
   '悬浮窗暂未同步，请检查本地服务。':'Overlay is not syncing; check the local helper.','悬浮窗未启动：':'Overlay did not start: ',
   '显示模式':'Display mode','悬浮窗模式':'Overlay mode','悬浮窗（快捷键显示 / 隐藏）':'Floating window (shortcut show / hide)','覆盖大地图（打开大地图时自动显示）':'Cover game map (auto-show while map is open)',
   '覆盖地图模式 · 打开游戏大地图时自动全屏显示，关闭地图后隐藏':'Cover map mode · Fills the screen while the in-game map is open and hides when it closes',
-  '覆盖地图模式 · 已开启，当前正在显示':'Cover map mode · On, currently showing','覆盖地图模式 · 已开启，等待打开游戏大地图':'Cover map mode · On, waiting for the in-game map'
+  '覆盖地图模式 · 已开启，当前正在显示':'Cover map mode · On, currently showing','覆盖地图模式 · 已开启，等待打开游戏大地图':'Cover map mode · On, waiting for the in-game map',
+  '评分相近，请选择地图':'Close scores — choose the map','前几名候选评分接近；请核对入口与房间，或从下方候选中选择。':'Top candidates have close scores. Check the entrance and rooms, or choose from the candidates below.','已手动确认地图；如与实际不符，可在下方改选其他候选。':'Map manually confirmed. If it is wrong, pick another candidate below.'
  };
  const sorted=Object.keys(pairs).sort((a,b)=>b.length-a.length);
  const pattern=new RegExp(sorted.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
@@ -217,7 +218,7 @@ const I18N = (() => {
  try { const saved=localStorage.getItem('aniimo-language'); language=saved==='en'?'en':'zh-CN'; } catch {}
  function t(value){
   if(language!=='en'||typeof value!=='string')return value;
-  return value.replace(/每 ([\d.]+) 秒/g,'Every $1 s').replace(/(\d+) 张地图 · 本地识别就绪/g,'$1 maps · Ready').replace(/正在索引 (\d+) 张地图…/g,'Indexing $1 maps…').replace(/(\d+) 条点位/g,'$1 markers').replace(/ 已记录 (\d+) 个有变化的探索画面。/g,' $1 distinct exploration frames recorded.').replace(/两门＋地形 (\d+)分/g,'Doors + terrain: $1').replace(/(\d+) 个吻合特征/g,'$1 matching features').replace(/历史首选 (\d+) 次/g,'Top match in $1 frames').replace(/其余 (\d+) 个候选/g,'$1 more candidates').replace(pattern,key=>pairs[key]);
+  return value.replace(/每 ([\d.]+) 秒/g,'Every $1 s').replace(/(\d+) 张地图 · 本地识别就绪/g,'$1 maps · Ready').replace(/正在索引 (\d+) 张地图…/g,'Indexing $1 maps…').replace(/(\d+) 条点位/g,'$1 markers').replace(/ 已记录 (\d+) 个有变化的探索画面。/g,' $1 distinct exploration frames recorded.').replace(/两门＋地形 (\d+)分/g,'Doors + terrain: $1').replace(/评分 ([\d.]+)/g,'Score $1').replace(/评分相近（前 (\d+) 名）：请从下方候选中选择正确的地图，点一下即可确认。/g,'Close scores (top $1): pick the correct map below; click a candidate to confirm.').replace(/(\d+) 个吻合特征/g,'$1 matching features').replace(/历史首选 (\d+) 次/g,'Top match in $1 frames').replace(/其余 (\d+) 个候选/g,'$1 more candidates').replace(pattern,key=>pairs[key]);
  }
  const originals=new WeakMap(), attrs=new WeakMap();
  function text(node){const old=originals.get(node);const source=old&&node.nodeValue===old.output?old.source:node.nodeValue;const output=t(source);originals.set(node,{source,output});if(node.nodeValue!==output)node.nodeValue=output;}
