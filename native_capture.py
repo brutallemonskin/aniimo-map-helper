@@ -77,6 +77,16 @@ def helper_window(title,identity):
     return identity[2]=='AniimoLocalMapOverlay' or '地宫领航' in title or 'Aniimo · Dungeon Navigator' in title
 
 
+def client_rect(hwnd):
+    """Physical screen rectangle of a window's client area (None if unavailable)."""
+    api=window_api()
+    if not api.IsWindow(hwnd) or api.IsIconic(hwnd):return None
+    rect=W.RECT();point=W.POINT(0,0)
+    if not api.GetClientRect(hwnd,C.byref(rect)) or rect.right<=0 or rect.bottom<=0:return None
+    if not api.ClientToScreen(hwnd,C.byref(point)):return None
+    return {'x':int(point.x),'y':int(point.y),'width':int(rect.right),'height':int(rect.bottom)}
+
+
 def windows():
     api=window_api();items=[]
     callback=C.WINFUNCTYPE(W.BOOL,W.HWND,W.LPARAM)

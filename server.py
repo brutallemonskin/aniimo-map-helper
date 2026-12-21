@@ -7,7 +7,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from matcher import Matcher
 from overlay_bridge import OverlayBridge
 from route_planner import RoutePlanner
-from native_capture import windows, small_preview
+from native_capture import windows, small_preview, client_rect
 from capture_process import IsolatedCapture
 from field_notes import FieldNotes
 from failure_capture import FailureCaptures
@@ -212,6 +212,10 @@ class Handler(SimpleHTTPRequestHandler):
                 if captured is None:return self.json({'capture_wait':True,'reason':message})
                 im,sequence,at=captured
                 native_meta={'sequence':sequence,'captured_at':at}
+                try:
+                    rect=client_rect(native.hwnd) if native.hwnd else None
+                    if rect:native_meta['client_rect']=rect
+                except Exception:pass
                 if observation:observation=dict(observation,sequence=sequence,captured_at=at)
                 scene=small_preview(im) if d.get('loot') or d.get('preview') else None
                 if d.get('preview'):

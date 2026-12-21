@@ -206,7 +206,10 @@ const I18N = (() => {
   '关闭悬浮窗':'Close overlay','游戏悬浮窗':'Game overlay','显示悬浮窗':'Show overlay','隐藏悬浮窗':'Hide overlay',
   '悬浮窗已隐藏，按快捷键显示':'Overlay hidden; press the shortcut to show','悬浮窗已显示，按快捷键隐藏或显示':'Overlay visible; press the shortcut to hide or show',
   '置顶半透明地图 · 默认隐藏，按快捷键显示 / 隐藏':'Always-on-top translucent map · Hidden by default; shortcut shows or hides it',
-  '悬浮窗暂未同步，请检查本地服务。':'Overlay is not syncing; check the local helper.','悬浮窗未启动：':'Overlay did not start: '
+  '悬浮窗暂未同步，请检查本地服务。':'Overlay is not syncing; check the local helper.','悬浮窗未启动：':'Overlay did not start: ',
+  '显示模式':'Display mode','悬浮窗模式':'Overlay mode','悬浮窗（快捷键显示 / 隐藏）':'Floating window (shortcut show / hide)','覆盖大地图（打开大地图时自动显示）':'Cover game map (auto-show while map is open)',
+  '覆盖地图模式 · 打开游戏大地图时自动全屏显示，关闭地图后隐藏':'Cover map mode · Fills the screen while the in-game map is open and hides when it closes',
+  '覆盖地图模式 · 已开启，当前正在显示':'Cover map mode · On, currently showing','覆盖地图模式 · 已开启，等待打开游戏大地图':'Cover map mode · On, waiting for the in-game map'
  };
  const sorted=Object.keys(pairs).sort((a,b)=>b.length-a.length);
  const pattern=new RegExp(sorted.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');

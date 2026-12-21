@@ -106,9 +106,11 @@ class IsolatedCapture:
         self.connection = None
         self.session = None
         self.next_scan = 0
+        self.hwnd = None
 
     def _dispose(self):
         self.session = None
+        self.hwnd = None
         with self.scan_condition:
             self.scan_condition.notify_all()
         process, self.process = self.process, None
@@ -164,7 +166,7 @@ class IsolatedCapture:
                 self.process.start()
                 child.close()
                 result = self._rpc({'action': 'start', 'window': hwnd, 'window_pid': expected_pid, 'interval': interval}, '启动采集')
-                self.session = result['session']; self.next_scan = 0
+                self.session = result['session']; self.next_scan = 0; self.hwnd = int(hwnd)
                 return result
             except Exception:
                 child.close()

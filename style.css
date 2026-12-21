@@ -31,3 +31,4 @@
 
 .note-row.selected{border-left:3px solid #58dacf;padding-left:8px;background:#15333266}
 .overlay-controls button+button{margin-top:6px}
+.overlay-mode{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#9ab2bbb8}.overlay-mode span{white-space:nowrap}.overlay-mode select{flex:1;min-width:0;font-size:11px;padding:6px 8px}

@@ -198,6 +198,28 @@ def render(state, opacity=190, locked=False, hotkeys=True, width=WIDTH, height=N
     return image
 
 
+def render_cover(state, opacity=190, width=1920, height=1080):
+    """Full game-map cover: no title bar, map fitted to the captured client area."""
+    en=state.get('language')=='en'
+    background=min(255,max(0,opacity+45))
+    image=Image.new('RGBA',(width,height),(9,18,25,background))
+    raw=state.get('image')
+    if raw:
+        cropped=prepared_layers(raw)[0]
+        cw,ch=cropped.size
+        factor=min(width/cw,height/ch)
+        fw,fh=max(1,round(cw*factor)),max(1,round(ch*factor))
+        source=translucent_map(raw,fw,fh,255).copy()
+        paint_navigation(source,state)
+        paint_player(source,state)
+        image.alpha_composite(source,((width-fw)//2,(height-fh)//2))
+    else:
+        draw=ImageDraw.Draw(image)
+        font=ImageFont.truetype(FONT_PATH,max(12,round(min(width,height)/70)))
+        draw.text((width//2,height//2),('Syncing map…' if en else '正在同步地图…'),font=font,fill='#d1e1e3',anchor='mm')
+    return image
+
+
 def main(smoke=False):
     user = C.WinDLL('user32', use_last_error=True)
     gdi = C.WinDLL('gdi32', use_last_error=True)
@@ -259,6 +281,11 @@ def main(smoke=False):
     finished = threading.Event()
     state = {'title': '等待识别地宫', 'image': None}
     opacity, locked, hidden, hotkeys = 190, False, not smoke, False
+    mode, cover, map_view = 'float', None, False
+    window_visible = False
+    cover_geometry = None
+    float_position = None
+    screen_width, screen_height = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
     visibility = queue.Queue(maxsize=2)
     window_width,window_height=WINDOW_WIDTH,WINDOW_HEIGHT
     logical_height=HEIGHT
@@ -284,17 +311,28 @@ def main(smoke=False):
         try: visibility.put_nowait(bool(hidden))
         except queue.Full: pass
 
+    def sync_click_through():
+        style=user.GetWindowLongPtrW(hwnd,-20)
+        want=locked or mode=='cover'
+        new=style|0x20 if want else style&~0x20
+        if new!=style:user.SetWindowLongPtrW(hwnd,-20,new)
+
+    def cover_rect():
+        if isinstance(cover,dict):
+            return (cover['x'],cover['y'],max(150,min(8000,cover['width'])),max(120,min(8000,cover['height'])))
+        return (0,0,max(1,screen_width),max(1,screen_height))
+
     def apply_hotkeys():
-        nonlocal applied_revision,hotkeys,locked,hidden
+        nonlocal applied_revision,hotkeys,locked,hidden,window_visible
         config=state.get('hotkeys')
         if not config or config.get('revision')==applied_revision:return
         outcome=bindings.apply(config['bindings']);applied_revision=config['revision']
         hotkeys='toggle_lock' in bindings.active
         if locked and not hotkeys:
-            end_drag();locked=False
-            user.SetWindowLongPtrW(hwnd,-20,user.GetWindowLongPtrW(hwnd,-20)&~0x20)
-        if 'toggle_hidden' not in bindings.active and hidden:
-            hidden=False;user.ShowWindow(hwnd,4);report_visibility()
+            end_drag();locked=False;sync_click_through()
+        if mode!='cover' and 'toggle_hidden' not in bindings.active and hidden:
+            hidden=False;user.ShowWindow(hwnd,4);window_visible=True
+            user.SetWindowPos(hwnd,W.HWND(-1),0,0,0,0,0x13);report_visibility()
         if not smoke:
             try:reports.get_nowait()
             except queue.Empty:pass
@@ -302,26 +340,41 @@ def main(smoke=False):
 
     def save_settings():
         if smoke or not hwnd:return
-        rect=W.RECT();user.GetWindowRect(hwnd,C.byref(rect))
+        if mode=='cover':
+            if float_position is None:return
+            x,y=float_position
+        else:
+            rect=W.RECT();user.GetWindowRect(hwnd,C.byref(rect));x,y=rect.left,rect.top
         try:
             temporary=SETTINGS.with_suffix('.tmp')
-            temporary.write_text(json.dumps({'x':rect.left,'y':rect.top,'width':window_width,'opacity':opacity}),encoding='utf-8')
+            temporary.write_text(json.dumps({'x':x,'y':y,'width':window_width,'opacity':opacity}),encoding='utf-8')
             temporary.replace(SETTINGS)
         except OSError:pass
 
     last_paint=None
     def paint():
         nonlocal last_paint
-        stamp=(state.get('version'),state.get('map_key'),state.get('title'),state.get('language'),
-               bool(state.get('updated') and time.time()-state['updated']>4),
-               opacity,locked,hotkeys,applied_revision,window_width,window_height)
-        if stamp==last_paint:return
-        im = render(state, opacity, locked, hotkeys, width=window_width, height=window_height)
+        if mode=='cover':
+            if not window_visible or not cover_geometry:return
+            width,height=cover_geometry[2],cover_geometry[3]
+            stamp=(state.get('map_key'),state.get('title'),state.get('language'),opacity,locked,hotkeys,applied_revision,
+                   mode,map_view,cover_geometry,
+                   json.dumps(state.get('player'),sort_keys=True,separators=(',',':')),
+                   json.dumps(state.get('navigation'),sort_keys=True,separators=(',',':')) if state.get('navigation') else '')
+            if stamp==last_paint:return
+            im=render_cover(state,opacity,width,height)
+        else:
+            width,height=window_width,window_height
+            stamp=(state.get('version'),state.get('map_key'),state.get('title'),state.get('language'),
+                   bool(state.get('updated') and time.time()-state['updated']>4),
+                   opacity,locked,hotkeys,applied_revision,width,height,mode,map_view,cover_geometry)
+            if stamp==last_paint:return
+            im=render(state,opacity,locked,hotkeys,width=width,height=height)
         # Layered windows require premultiplied BGRA pixels.
         pixels = im.convert('RGBa').tobytes('raw', 'BGRa')
         dc = user.GetDC(None)
         mem = gdi.CreateCompatibleDC(dc)
-        header = BIHEADER(C.sizeof(BIHEADER), window_width, -window_height, 1, 32, 0, len(pixels), 0, 0, 0, 0)
+        header = BIHEADER(C.sizeof(BIHEADER), width, -height, 1, 32, 0, len(pixels), 0, 0, 0, 0)
         bits = W.LPVOID()
         bmp = gdi.CreateDIBSection(dc, C.byref(header), 0, C.byref(bits), None, 0)
         if not bmp:
@@ -331,7 +384,7 @@ def main(smoke=False):
         try:
             C.memmove(bits, pixels, len(pixels))
             rect = W.RECT(); user.GetWindowRect(hwnd, C.byref(rect))
-            ok = user.UpdateLayeredWindow(hwnd, dc, C.byref(W.POINT(rect.left, rect.top)), C.byref(W.SIZE(window_width, window_height)), mem, C.byref(W.POINT(0, 0)), 0, C.byref(BLEND(0, 0, 255, 1)), 2)
+            ok = user.UpdateLayeredWindow(hwnd, dc, C.byref(W.POINT(rect.left, rect.top)), C.byref(W.SIZE(width, height)), mem, C.byref(W.POINT(0, 0)), 0, C.byref(BLEND(0, 0, 255, 1)), 2)
             if not ok: raise C.WinError(C.get_last_error())
             last_paint=stamp
         finally:
@@ -347,13 +400,18 @@ def main(smoke=False):
             save_settings()
 
     def toggle_hidden():
-        nonlocal hidden
+        nonlocal hidden, window_visible
+        if mode=='cover': return
         end_drag()
         hidden = not hidden
-        user.ShowWindow(hwnd, 0 if hidden else 4)
-        if not hidden:
-            paint()
+        if hidden:
+            user.ShowWindow(hwnd, 0)
+            window_visible=False
+        else:
+            user.ShowWindow(hwnd, 4)
             user.SetWindowPos(hwnd, W.HWND(-1), 0, 0, 0, 0, 0x13)
+            window_visible=True
+            paint()
         report_visibility()
 
     def begin_drag(kind,point,rect):
@@ -395,9 +453,63 @@ def main(smoke=False):
         if not hotkeys: return
         end_drag()
         locked = not locked
-        style = user.GetWindowLongPtrW(hwnd, -20)
-        user.SetWindowLongPtrW(hwnd, -20, style | 0x20 if locked else style & ~0x20)
+        sync_click_through()
         paint()
+
+    def sync_mode(new_state=None):
+        nonlocal mode,cover,map_view,window_visible,cover_geometry,float_position
+        nonlocal logical_height,maximum_width,window_width,window_height
+        if new_state is not None:
+            new_mode=new_state.get('mode') if new_state.get('mode') in ('float','cover') else 'float'
+            if new_mode!=mode:
+                if new_mode=='cover':
+                    end_drag()
+                    r=W.RECT()
+                    if user.GetWindowRect(hwnd,C.byref(r)):float_position=(r.left,r.top)
+                mode=new_mode
+            new_cover=new_state.get('cover')
+            cover=new_cover if isinstance(new_cover,dict) else None
+            map_view=bool(new_state.get('map_view'))
+        if mode=='cover':
+            if map_view:
+                rect=cover_rect()
+                if rect!=cover_geometry or not window_visible:
+                    cover_geometry=rect
+                    user.SetWindowPos(hwnd,W.HWND(-1),rect[0],rect[1],rect[2],rect[3],0x10)
+                sync_click_through()
+                if not window_visible:
+                    user.ShowWindow(hwnd,4);window_visible=True
+                paint()
+            else:
+                if window_visible:user.ShowWindow(hwnd,0);window_visible=False
+                sync_click_through()
+            return
+        next_height=layout_height(state)
+        resized=next_height!=logical_height
+        if resized:
+            logical_height=next_height
+            window_width,window_height,maximum_width=window_size(window_width,logical_height,user.GetSystemMetrics(0),user.GetSystemMetrics(1))
+        if cover_geometry is not None or float_position is not None:
+            cover_geometry=None
+            if float_position is not None:
+                x,y=float_position;float_position=None
+            else:
+                r=W.RECT();user.GetWindowRect(hwnd,C.byref(r));x,y=r.left,r.top
+            user.SetWindowPos(hwnd,W.HWND(-1),x,y,window_width,window_height,0x10)
+        elif resized:
+            rect=W.RECT();user.GetWindowRect(hwnd,C.byref(rect))
+            vx,vy,vw,vh=[user.GetSystemMetrics(i) for i in (76,77,78,79)]
+            x=max(vx,min(vx+vw-window_width,rect.left))
+            y=max(vy,min(vy+vh-window_height,rect.top))
+            user.SetWindowPos(hwnd,W.HWND(-1),x,y,window_width,window_height,0x10)
+        if hidden:
+            if window_visible:user.ShowWindow(hwnd,0);window_visible=False
+        else:
+            if not window_visible:
+                user.ShowWindow(hwnd,4);window_visible=True
+                user.SetWindowPos(hwnd,W.HWND(-1),0,0,0,0,0x13)
+        sync_click_through()
+        if not hidden:paint()
 
     @WNDPROC
     def proc(handle, msg, wp, lp):
@@ -405,7 +517,7 @@ def main(smoke=False):
         try:
             if msg == 0x21: return 3  # MA_NOACTIVATE: do not steal focus from the game.
             if msg == 0x201:
-                if locked:return 0
+                if locked or mode=='cover':return 0
                 px,py=lp&0xffff,(lp>>16)&0xffff
                 edges=hit_edges(px,py,window_width,window_height)
                 p,r=W.POINT(),W.RECT()
@@ -428,7 +540,7 @@ def main(smoke=False):
                 check_drag()
                 move_drag()
                 return 0
-            if msg == 0x20 and not locked:
+            if msg == 0x20 and not locked and mode!='cover':
                 p,r=W.POINT(),W.RECT();user.GetCursorPos(C.byref(p));user.GetWindowRect(handle,C.byref(r))
                 edges=hit_edges(p.x-r.left,p.y-r.top,window_width,window_height)
                 cursor=32642 if edges in ('lt','rb') else 32643 if edges in ('rt','lb') else 32644 if edges in ('l','r') else 32645 if edges in ('t','b') else 32512
@@ -450,19 +562,11 @@ def main(smoke=False):
                 check_drag()
                 move_drag()
                 if not drag:
-                    try: state = updates.get_nowait()
+                    got=False
+                    try: state = updates.get_nowait();got=True
                     except queue.Empty: pass
                     apply_hotkeys()
-                    next_height=layout_height(state)
-                    if next_height != logical_height:
-                        logical_height=next_height
-                        window_width,window_height,maximum_width=window_size(window_width,logical_height,user.GetSystemMetrics(0),user.GetSystemMetrics(1))
-                        rect=W.RECT();user.GetWindowRect(handle,C.byref(rect))
-                        vx,vy,vw,vh=[user.GetSystemMetrics(i) for i in (76,77,78,79)]
-                        x=max(vx,min(vx+vw-window_width,rect.left))
-                        y=max(vy,min(vy+vh-window_height,rect.top))
-                        user.SetWindowPos(handle,W.HWND(-1),x,y,window_width,window_height,0x10)
-                if not hidden: paint()
+                    sync_mode(state if got else None)
                 return 0
             if msg == 2:
                 end_drag()
@@ -485,9 +589,8 @@ def main(smoke=False):
     exclude_from_capture(hwnd)
     bindings=HotkeyBindings(lambda ident,mods,key:user.RegisterHotKey(hwnd,ident,mods,key),lambda ident:user.UnregisterHotKey(hwnd,ident))
     if smoke:state['hotkeys']={'revision':0,'bindings':DEFAULTS};apply_hotkeys()
-    paint()
-    if not hidden: user.ShowWindow(hwnd, 4)
     user.SetWindowPos(hwnd, W.HWND(-1), 0, 0, 0, 0, 0x13)
+    sync_mode()
     if smoke:
         style = user.GetWindowLongPtrW(hwnd, -20)
         assert style & 0x80000 and style & 0x8 and style & 0x8000000

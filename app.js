@@ -135,7 +135,8 @@ $('point-size').onchange=()=>{
  try{localStorage.setItem('aniimo-point-size',value);}catch(e){}
  draw();publishOverlay(true);
 };
-let overlayEnabled=false,overlayHidden=false,overlayToggleKey='',overlaySending=false,overlayLastSent=0,overlayPending=false,overlayTimer=null;
+let overlayEnabled=false,overlayHidden=false,overlayMode='float',overlayMapView=false,overlayToggleKey='',overlaySending=false,overlayLastSent=0,overlayPending=false,overlayTimer=null;
+try{if(localStorage.getItem('aniimo-overlay-mode')==='cover')overlayMode='cover';}catch(e){}
 let overlayBaseCache=null,overlaySentKey='',overlayBaseSerial=0,webBaseKey='';
 const webBase=document.createElement('canvas');
 function mapContentKey(){return JSON.stringify([current?.id,mapLoadVersion,pointImages.size,pointIconScale,[...enabled].sort(),I18N.language,regionBounds(),journal.pickedRevision,$('hide-picked').checked,lootMarks.filter(m=>m.map===current?.id)]);}
@@ -212,9 +213,18 @@ function overlayButton(){
  const key=overlayToggleKey||'Alt+Shift+H';
  $('overlay').textContent=t(overlayEnabled?'关闭悬浮窗':'游戏悬浮窗');
  $('overlay').setAttribute('aria-pressed',String(overlayEnabled));
- $('overlay-toggle').hidden=!overlayEnabled;
+ $('overlay-toggle').hidden=!overlayEnabled||overlayMode==='cover';
  $('overlay-toggle').textContent=t(overlayHidden?'显示悬浮窗':'隐藏悬浮窗');
- $('overlay-hint').textContent=overlayEnabled?(overlayHidden?t('悬浮窗已隐藏，按快捷键显示'):t('悬浮窗已显示，按快捷键隐藏或显示'))+' ('+key+')':t('置顶半透明地图 · 默认隐藏，按快捷键显示 / 隐藏');
+ if(overlayMode==='cover'){
+   $('overlay-hint').textContent=overlayEnabled?(overlayMapView?t('覆盖地图模式 · 已开启，当前正在显示'):t('覆盖地图模式 · 已开启，等待打开游戏大地图')):t('覆盖地图模式 · 打开游戏大地图时自动全屏显示，关闭地图后隐藏');
+ }else{
+   $('overlay-hint').textContent=overlayEnabled?(overlayHidden?t('悬浮窗已隐藏，按快捷键显示'):t('悬浮窗已显示，按快捷键隐藏或显示'))+' ('+key+')':t('置顶半透明地图 · 默认隐藏，按快捷键显示 / 隐藏');
+ }
+}
+function setMapView(active){
+ active=!!active;
+ if(overlayMapView===active)return;
+ overlayMapView=active;overlayButton();publishOverlay(true);
 }
 async function publishOverlay(force=false){
  if(!overlayEnabled){clearTimeout(overlayTimer);overlayTimer=null;return;}
@@ -246,7 +256,7 @@ async function publishOverlay(force=false){
      if(confirmed&&result.position){const [x,y]=project(result.position);player={x,y,held:!!result.held,label:t(result.held?'你·上次':result.position_source==='auto'?'你':'手动'),polygon:(result.polygon||[]).map(project)};}
      title=current.name+(!confirmed?' · 地图预览 · 尚未确认':result.held?(recoveryActive?' · 正在重新定位':' · 保留上次位置'):result.position?' · 你的位置':' · 等待角色定位');
    }
-   const payload={map_key:mapKey,player,navigation,title:t(title),language:I18N.language};
+   const payload={map_key:mapKey,player,navigation,title:t(title),language:I18N.language,mode:overlayMode,map_view:overlayMapView,cover:nativeRect||null};
    if(mapKey!==overlaySentKey||!dungeon)payload.image=image;
    const response=await fetch('/api/overlay/frame',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    if(!response.ok)throw Error('悬浮窗同步失败');
@@ -263,6 +273,12 @@ $('overlay-toggle').onclick=async()=>{
  const refresh=async()=>{try{const response=await fetch('/api/overlay');if(response.ok){const state=await response.json();overlayEnabled=state.enabled;overlayHidden=!!state.hidden;overlayButton();}}catch(e){}};
  try{const response=await fetch('/api/overlay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'toggle'})});const state=await response.json();if(!response.ok)throw Error(state.error);setTimeout(refresh,650);}
  catch(e){$('overlay-hint').textContent='悬浮窗暂未同步，请检查本地服务。';}finally{$('overlay-toggle').disabled=false;}
+};
+$('overlay-mode').value=overlayMode;
+$('overlay-mode').onchange=e=>{
+ overlayMode=e.target.value==='cover'?'cover':'float';
+ try{localStorage.setItem('aniimo-overlay-mode',overlayMode);}catch(err){}
+ overlayButton();publishOverlay(true);
 };
 async function overlayStatus(){
  try{const response=await fetch('/api/overlay');if(response.ok){const state=await response.json();const key=state.hotkeys?.active?.toggle_hidden||state.hotkeys?.bindings?.toggle_hidden;if(key)overlayToggleKey=key;window.OverlayHotkeys?.sync(state.hotkeys);const justOpened=!overlayEnabled&&state.enabled;overlayEnabled=state.enabled;overlayHidden=!!state.hidden;overlayButton();if(justOpened){overlaySentKey='';await publishOverlay(true);}}}
@@ -490,13 +506,14 @@ async function importFile(file){if(!file||!file.type.startsWith('image/'))return
 $('file').onchange=e=>importFile(e.target.files[0]).catch(e=>notice(e.message));document.onpaste=e=>{const f=[...e.clipboardData.items].find(i=>i.type.startsWith('image/'));if(f)importFile(f.getAsFile()).catch(e=>notice(e.message));};
 let captureEpoch=0,firstFrameDeadline=0,receivedCaptureFrame=false;
 let matchController=null,currentCaptureAt=0;
-let nativeSession=null,nativePreviewAt=0,nativeSequence=0,nativeRetryAfter=0,nativeCost=null;
+let nativeSession=null,nativeRect=null,nativePreviewAt=0,nativeSequence=0,nativeRetryAfter=0,nativeCost=null;
 function captureInterval(){return realtimeTracking?effectiveInterval():Math.max(1000,effectiveInterval());}
 function captureMessage(text){$('capture-status').textContent=text;$('empty').textContent=text;$('empty').hidden=false;}
 function stop(){
  captureEpoch++;running=false;clearTimeout(timer);
  matchController?.abort();currentCaptureAt=0;
  if(nativeSession){const session=nativeSession;nativeSession=null;fetch('/api/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'stop',session}),keepalive:true}).catch(()=>{});}
+ nativeRect=null;setMapView(false);
  $('native-start').disabled=false;
 timer=null;journal.pause();routeFollower.pause();navRequest++;if(lastKnown)holdPosition();
  frame=null;
@@ -604,7 +621,7 @@ async function identify(forceFull=false){
   return;
  }
  if(out.native_capture){
-  const meta=out.native_capture;nativeCost=Number(meta.processing_ms)||0;nativeSequence=meta.sequence;currentCaptureAt=meta.captured_at;sig=meta.signature;
+  const meta=out.native_capture;nativeCost=Number(meta.processing_ms)||0;nativeSequence=meta.sequence;currentCaptureAt=meta.captured_at;sig=meta.signature;if(meta.client_rect)nativeRect=meta.client_rect;
   receivedCaptureFrame=true;$('capture-status').textContent='本地采集中';
   if(meta.preview){const im=new Image();im.src=meta.preview;await im.decode();if(g!==generation)return;cap.width=im.width;cap.height=im.height;cc.drawImage(im,0,0);previewFrameAt=Date.now();$('empty').hidden=true;}
  }
@@ -613,6 +630,7 @@ async function identify(forceFull=false){
  }
  recoveryActive=!!out.recovering;updateLoot(out);
  if(out.method==='minimap'){
+   setMapView(false);
    if(out.status==='paused'){showTrackingPaused();draw();return;}
    result=out.status==='matched'?out.candidates[0]:null;
    $('position-status').textContent=result?'小地图追踪中 · 每帧重新定位':'小地图定位暂停';
@@ -644,6 +662,7 @@ async function identify(forceFull=false){
  if(displayed&&current?.id!==displayed.id)await loadMap(displayed.id);
  if(!result&&leader){$('result').textContent='候选预览 · '+leader.name;$('reason').textContent+=' 当前仅预览候选，确认该地图可点击候选卡片开始追踪。';}
  if(!realtimeTracking){if(result&&!result.held)$('position-status').textContent='大地图位置已更新 · 实时定位已关闭';else showTrackingPaused();}
+ if((out.candidates?.[0]?.id||'').startsWith('sanctum-'))setMapView(true);
  draw();
  }catch(e){if(g!==generation)return;nativeRetryAfter=performance.now()+1000;if(nativeSession&&e.status===400)stop();recoveryActive=false;result=null;holdPosition();notice('识别暂不可用：'+e.message);draw();}finally{busy=false;}
 }

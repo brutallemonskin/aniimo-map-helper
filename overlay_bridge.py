@@ -29,13 +29,18 @@ class OverlayBridge:
         self.hotkeys_running = False
         self.hidden = False
         self.toggle_requested = False
+        self.mode = 'float'
+        self.cover = None
+        self.map_view = False
 
     def status(self):
         with self.lock:
             enabled=self.process is not None and self.process.poll() is None
             if not enabled and self.hotkeys_running:self.hotkeys.stopped();self.hotkeys_running=False
             if not enabled:self.hidden=False;self.toggle_requested=False
-            return {'enabled': enabled,'hidden':bool(self.hidden) if enabled else False,'hotkeys':self.hotkeys.status(),
+            return {'enabled': enabled,'hidden':bool(self.hidden) if enabled else False,'mode':self.mode if enabled else 'float',
+                    'cover':copy.deepcopy(self.cover) if enabled else None,'map_view':bool(self.map_view) if enabled else False,
+                    'hotkeys':self.hotkeys.status(),
                     'title': self.title, 'language': self.language, 'updated': self.updated, 'version': self.version}
 
     def start(self):
@@ -52,6 +57,9 @@ class OverlayBridge:
             self.updated = 0
             self.hidden = True
             self.toggle_requested = False
+            self.mode = 'float'
+            self.cover = None
+            self.map_view = False
             self.version += 1
             self.hotkeys.started();self.hotkeys_running=True
             with (self.root / 'overlay.log').open('ab') as log:
@@ -70,6 +78,9 @@ class OverlayBridge:
             self.hotkeys.stopped();self.hotkeys_running=False
             self.hidden = False
             self.toggle_requested = False
+            self.mode = 'float'
+            self.cover = None
+            self.map_view = False
             self.image = None
             self.map_key = ''
             self.player = None
@@ -96,6 +107,19 @@ class OverlayBridge:
         title = payload.get('title', '等待识别地宫')
         if not isinstance(title, str) or len(title) > 120:
             raise ValueError('无效悬浮窗标题')
+        mode = payload.get('mode', 'float')
+        if mode not in ('float', 'cover'):
+            raise ValueError('无效悬浮窗模式')
+        map_view = payload.get('map_view', False)
+        if type(map_view) is not bool:
+            raise ValueError('无效大地图状态')
+        cover = payload.get('cover')
+        if cover is not None:
+            if not isinstance(cover, dict) or any(type(cover.get(k)) is not int for k in ('x', 'y', 'width', 'height')):
+                raise ValueError('无效覆盖区域')
+            if not (150 <= cover['width'] <= 8000 and 120 <= cover['height'] <= 8000) or any(abs(cover[k]) > 20000 for k in ('x', 'y')):
+                raise ValueError('无效覆盖区域')
+            cover = {k: cover[k] for k in ('x', 'y', 'width', 'height')}
         raw = None
         key=payload.get('map_key','legacy-'+str(self.version+1))
         if not isinstance(key,str) or not 1<=len(key)<=120:raise ValueError('无效地图版本')
@@ -129,6 +153,9 @@ class OverlayBridge:
                 if 'image' not in payload and (not self.image or key!=self.map_key):raise ValueError('请重新同步地图底图')
                 if 'image' in payload:self.image = raw
                 self.map_key = key
+                self.mode = mode
+                self.cover = cover
+                self.map_view = map_view
                 self.player = copy.deepcopy(player) if self.image else None
                 self.navigation = copy.deepcopy(navigation) if self.image else None
                 self.title = title

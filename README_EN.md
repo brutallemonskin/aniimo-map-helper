@@ -16,7 +16,7 @@ A local map companion for Aniimo's Egg Heist mode on Windows 10/11 x64.
 4. Click **Local capture**, select the Aniimo window and connect. This is the only live capture method; screenshot import remains available.
 5. Enter a dungeon and open the full game map to identify the map and calibrate your position.
 6. Close the game map to continue tracking from the minimap. Keep the helper and native capture running.
-7. Click **Game overlay** to enable it. To avoid covering the game by default, the overlay starts hidden; press **Alt+Shift+H** (or **Show overlay** on the page) to show it, and press again to hide it.
+7. Click **Game overlay** to enable it. To avoid covering the game by default, the overlay starts hidden; press **Alt+Shift+H** (or **Show overlay** on the page) to show it, and press again to hide it. Under **Game overlay → Display mode** you can also switch to **Cover game map**, which automatically fills the game window's client area while the in-game map is open and hides when it closes; switch back to **Floating window** anytime.
 8. Confirmed map changes automatically clear old trails, collected markers, loot and routes. Use **New run** if the next run uses the same layout. Double-click **退出助手.exe** (Exit helper) when finished. It closes helper services and overlays across folders and versions in your current desktop session, including native capture; unrelated Python programs are preserved. Close the helper browser tabs or stop browser sharing separately.
 
 The language menu switches instantly without resetting the current map or player position. Your selection is saved in this browser; first use defaults to Chinese.
@@ -27,6 +27,7 @@ The language menu switches instantly without resetting the current map or player
 - Use **− / +** to change opacity. Size, position and opacity are saved automatically.
 - **Alt+Shift+M** toggles click-through; unlock it before moving or resizing.
 - **Alt+Shift+H** shows or hides the overlay; every time the overlay is enabled it starts hidden, while recognition and tracking continue in the background.
+- **Display mode** switches between **Floating window** (shortcut-controlled, the default) and **Cover game map** (auto-sizes to the game window's client area while the in-game map is open, click-through, no title bar; hides when the map closes). Your choice is saved in the browser.
 - **Alt+Shift+Up / Down** makes the overlay more opaque / more transparent.
 - Expand **Keyboard shortcuts** below **Game overlay** to change all four combinations. Save applies immediately while the overlay is open, and preferences persist across restarts. If a combination is unavailable, the previous working shortcuts are restored and the page shows the conflict. **Restore defaults** resets these four shortcuts.
 
