@@ -10,6 +10,7 @@ from route_planner import RoutePlanner
 from native_capture import windows, small_preview
 from capture_process import IsolatedCapture
 from field_notes import FieldNotes
+from failure_capture import FailureCaptures
 
 ROOT=Path(__file__).resolve().parent
 PORT=int(os.environ.get('ANIIMO_PORT','18731'))
@@ -18,9 +19,16 @@ overlay=OverlayBridge(ROOT)
 route_planner=RoutePlanner(ROOT)
 native=IsolatedCapture(ROOT)
 field_notes=FieldNotes(ROOT)
+failures=FailureCaptures(ROOT)
 match_slot=threading.Lock()
 capture_log=logging.getLogger('aniimo.capture')
 capture_log.addHandler(logging.NullHandler())
+
+def record_failure(image,answer,**meta):
+    try:
+        failures.capture(image,answer,meta)
+    except Exception:
+        capture_log.exception('Failure capture skipped')
 
 def enable_capture_diagnostics():
     # Local diagnostics only: no screenshots, window titles or session tokens.
@@ -60,6 +68,7 @@ class Handler(SimpleHTTPRequestHandler):
         path=urllib.parse.urlparse(self.path).path
         if path=='/api/status': return self.json({'ready':matcher.ready,'indexed':len(matcher.maps),'error':matcher.error,'version':'0.4.3'})
         if path=='/api/overlay': return self.json(overlay.status())
+        if path=='/api/match-failures': return self.json(failures.summary())
         if path=='/api/overlay/hotkeys': return self.json(overlay.status()['hotkeys'])
         if path=='/api/overlay/frame':
             query=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
@@ -97,6 +106,18 @@ class Handler(SimpleHTTPRequestHandler):
                     self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data);return
                 raise ValueError('无效记录操作')
             except (ValueError,OSError,TypeError,KeyError) as e:return self.json({'error':str(e)},400)
+        if self.path=='/api/match-failures':
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<=n<4096:raise ValueError('无效请求')
+                d=json.loads(self.rfile.read(n)) if n else {}
+                if d.get('action')=='export':
+                    data=failures.export()
+                    self.send_response(200);self.send_header('Content-Type','application/zip')
+                    self.send_header('Content-Disposition','attachment; filename="aniimo-match-failures.zip"')
+                    self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data);return
+                raise ValueError('无效操作')
+            except (ValueError,OSError,TypeError) as e:return self.json({'error':str(e)},400)
         if self.path=='/api/native':
             try:
                 n=int(self.headers.get('Content-Length','0'))
@@ -192,10 +213,12 @@ class Handler(SimpleHTTPRequestHandler):
                         answer=matcher.match_crop(im[y-r:y+r,x-r:x+r],tracking,realtime_tracking,scene if d.get('loot') else None,observation)
                         if not answer.get('requires_full_frame'):
                             native_meta['processing_ms']=round((time.perf_counter()-inference_started)*1000,2)
+                            record_failure(im,answer,request='minimap',source='native',tracking_id=(tracking or {}).get('id'),processing_ms=native_meta['processing_ms'])
                             answer['native_capture']=native_meta;return self.json(answer)
                 answer=matcher.match(im,anchor,tracking,outdoor_mode,realtime_tracking=realtime_tracking,observation=observation)
                 native_meta['signature']=np.rint(cv2.resize(im,(32,32)).sum(axis=2)/24).astype(int).ravel().tolist()
                 native_meta['processing_ms']=round((time.perf_counter()-inference_started)*1000,2)
+                record_failure(im,answer,request='full',source='native',tracking_id=(tracking or {}).get('id'),processing_ms=native_meta['processing_ms'])
                 answer['native_capture']=native_meta;return self.json(answer)
             raw=base64.b64decode(d['image'].split(',')[-1],validate=True)
             im=cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR)
@@ -210,8 +233,10 @@ class Handler(SimpleHTTPRequestHandler):
                     scene=cv2.imdecode(np.frombuffer(scene_raw,np.uint8),cv2.IMREAD_COLOR)
                     if scene is None or max(scene.shape[:2])>800:raise ValueError('无效掉落预览')
                 answer=matcher.match_crop(im,tracking,realtime_tracking,scene,observation)
+                record_failure(im,answer,request='minimap',source='browser',tracking_id=(tracking or {}).get('id'))
             else:
                 answer=matcher.match(im,anchor,tracking,outdoor_mode,realtime_tracking=realtime_tracking,observation=observation)
+                record_failure(im,answer,request='full',source='browser',tracking_id=(tracking or {}).get('id'))
             self.json(answer)
         except Exception as e:
             if native_request:

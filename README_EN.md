@@ -32,19 +32,35 @@ The language menu switches instantly without resetting the current map or player
 
 ## Features and limits
 
-Includes 32 maps (ordinary island mode only), map matching, automatic map switching, minimap position tracking, yellow-arrow and blue/white star-pattern egg recognition, island region views and marker filters. Choose a 0.25s, 0.5s, 1s, 2s or 3s scan interval; your choice is saved. First use defaults to 0.5 seconds. Legacy Automatic preferences migrate once to 0.5 seconds; other manual settings are retained. Automatic performance remains available as an optional setting. Unchanged minimap results are reused, egg detection searches smaller candidate regions, uniform frames are skipped early, and slow scans leave idle time. Processing time depends on hardware.
+Includes 44 maps (ordinary island mode only), including the new Crystal Cavern layouts 71–80 and sanctums 61–62, plus map matching, automatic map switching, minimap position tracking, yellow-arrow and blue/white star-pattern egg recognition, island region views and marker filters. Choose a 0.25s, 0.5s, 1s, 2s or 3s scan interval; your choice is saved. First use defaults to 0.5 seconds. Legacy Automatic preferences migrate once to 0.5 seconds; other manual settings are retained. Automatic performance remains available as an optional setting. Unchanged minimap results are reused, egg detection searches smaller candidate regions, uniform frames are skipped early, and slow scans leave idle time. Processing time depends on hardware.
 
 When the map is obscured or cannot be matched, the helper keeps the last known position. This is not a guarantee that the player has remained stationary. Reopen the full game map to recalibrate if tracking drifts.
 
 English UI, status messages, categories and overlay controls are included. Unverified creature/item proper names keep their source spelling alongside an English category. Region names are descriptive translations, not verified official English names. Compatibility with English-language game capture has not yet been verified; screen layout and icon changes can affect matching.
 
-Screenshots are processed on your own computer, not uploaded to a cloud service. The helper does not read game memory or control character movement. Closing the browser page ends its sharing and scans but leaves the local server running. Use 退出助手.exe to close the server and overlay and release memory and the local port. Keep the extracted folder intact. Window settings, logs and process IDs may be written locally.
+Screenshots are processed on your own computer, not uploaded to a cloud service. They are not saved automatically except for throttled, de-duplicated failed-match frames under `user-data/match-failures/`. The helper does not read game memory or control character movement. Closing the browser page ends its sharing and scans but leaves the local server running. Use 退出助手.exe to close the server and overlay and release memory and the local port. Keep the extracted folder intact. Window settings, logs and process IDs may be written locally.
+
+## Crystal Cavern and new sanctums (S2)
+
+- Adds 12 searchable maps: Crystal Cavern 71–80 and sanctums 61–62, converted with `tools/build_s2_maps.py` from data scraped from aniimoguide.com. The original 32 maps are unchanged.
+- New marker categories: rare chests, chests, diggable spots, breakable pots, Alpha Aniimo, Omega Aniimo, Tide Pearl Altars and Umbral Malevsera; doors, nests, gold key rooms and limited-time challenges reuse the existing categories.
+- The **Gold chests** route goal includes both the existing legendary chests and Crystal Cavern rare chests. Tide/water-level mechanics are not modelled by routing; routes follow atlas floor only and must be checked in game.
+- Crystal Cavern 71–80 and sanctums 61–62 appear only in the Nightmare / Chaos pools.
+
+## Failed match frames
+
+When full-map recognition or minimap tracking ends in `unknown` / `uncertain`, the frame and recognition metadata are saved locally under `user-data/match-failures/` (`app/user-data/match-failures/` in the portable package):
+
+- `*.jpg` holds the frame (file name includes time and `full` or `minimap`); `index.jsonl` records time, source, status, reason and candidate scores.
+- Throttled and de-duplicated: at most one full frame about every 3 s and one minimap frame every 10 s; similar frames are skipped. Keeps at most 300 frames / 200 MB, deleting the oldest first.
+- The **Failed frames** panel shows the count and exports `aniimo-match-failures.zip` (images, `index.json` and a readme) for offline debugging. Frames stay local and are never uploaded.
+- Set `ANIIMO_NO_FAILURE_CAPTURE=1` before starting the helper to disable capture.
 
 ## Source usage
 
 On Windows x64 with Python 3.13, install `requirements.txt` and run `python server.py`. Open `http://127.0.0.1:18731`. See `build_portable.py` for the portable build allowlist and `THIRD_PARTY_NOTICES.md` for attribution and dependency notices.
 
-Maps and points are sourced from Wikily. Aniimo and its artwork belong to their respective rights holders.
+Maps and points are sourced from Wikily, except the new Crystal Cavern 71–80 / sanctums 61–62 and their icons, which come from aniimoguide. Aniimo and its artwork belong to their respective rights holders.
 
 ## Rainbow loot hints (experimental)
 

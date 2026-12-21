@@ -195,7 +195,14 @@ const I18N = (() => {
  '已看到小地图，请先打开大地图确认本局地图。':'Minimap detected. Open the full map to confirm this run.','小地图遮挡较多，暂时无法确认位置。':'Minimap obstructed; position unavailable.','请先确认地图。':'Confirm the map first.','请打开大地图校准角色起点。':'Open the full map to calibrate the starting position.','起点超出地图，请重新打开大地图校准。':'Starting position is out of bounds. Reopen the full map.','小地图比例不匹配，请打开大地图校准。':'Minimap scale mismatch. Open the full map to recalibrate.','小地图地形暂不明确，位置已隐藏；可打开大地图重新校准。':'Minimap terrain is unclear. Open the full map to recalibrate.','正在用小地图地形更新位置；打开大地图可重新校准。':'Updating from minimap terrain. Open the full map to recalibrate.',
  '地宫外 · 抢蛋海岛':'Island · Egg Heist','地宫外 · 小队海岛':'Island · Team mode','6钥匙奖励房':'6-key reward room','失落地宫':'Sanctum ',
  '侧入口':'Side entrance','入口':'Entrance','极巨黯虹蛋':'Giant egg','伊莫出生点':'Aniimo spawns','撤离传送阵':'Extraction portal','绿色宝箱':'Uncommon chests','蓝钥匙房':'Blue key rooms','蛋巢':'Egg nests','金色宝箱':'Legendary chests','蓝色宝箱':'Rare chests','传送器':'Teleporters','独特房间':'Unique rooms','金钥匙房':'Gold key rooms','紫色宝箱':'Epic chests','紫钥匙房':'Purple key rooms','商人':'Merchants','蛋船':'Egg boats','金币怪出没':'Coin creature spawns','可收集物':'Collectibles','宝箱':'Chests','房间':'Rooms','伊莫':'Aniimo',
- '悬浮窗需要 Windows':'The overlay requires Windows','无效悬浮窗数据':'Invalid overlay data','无效悬浮窗操作':'Invalid overlay action','图片过大':'Image too large','无效图片或图片过大':'Invalid image or image too large','无效位置':'Invalid position','无效追踪地图':'Invalid tracking map','无效追踪位置':'Invalid tracking position','无效小地图比例':'Invalid minimap scale','无效海岛模式':'Invalid island mode'
+ '悬浮窗需要 Windows':'The overlay requires Windows','无效悬浮窗数据':'Invalid overlay data','无效悬浮窗操作':'Invalid overlay action','图片过大':'Image too large','无效图片或图片过大':'Invalid image or image too large','无效位置':'Invalid position','无效追踪地图':'Invalid tracking map','无效追踪位置':'Invalid tracking position','无效小地图比例':'Invalid minimap scale','无效海岛模式':'Invalid island mode',
+  '晶矿洞':'Crystal Cavern ',
+  '问题画面':'Failed frames','导出问题画面 ZIP':'Export failed frames ZIP','刷新':'Refresh','正在读取…':'Loading…','还没有保存的问题画面':'No failed frames saved yet','最近保存：':'Latest saved: ','小地图追踪未确认':'minimap tracking unconfirmed','地图识别未确认':'full-map recognition unconfirmed',
+  '问题画面保存已关闭':'Failed-frame capture is off','正在打包问题画面…':'Packaging failed frames…','已导出问题画面 ZIP':'Failed frames exported','读取失败：':'Read failed: ','导出失败：':'Export failed: ',
+  '地图或小地图没认出来时，自动把当时画面和识别结果存到本机 user-data/match-failures/，方便攒一批后导出排查。不会上传。':'When full-map or minimap matching is not confirmed, the frame and result are saved locally under user-data/match-failures/ for later debugging. Nothing is uploaded.',
+  '稀有宝箱':'Rare chests','可挖掘物':'Diggable spots','可破坏陶罐':'Breakable pots','区域首领':'Alpha Aniimo','欧米伽首领':'Omega Aniimo','海潮珠祭坛':'Tide Pearl Altars','幽黯魔海蝶':'Umbral Malevsera',
+  '晶簇棺椁':'Crystal-Crusted Coffin','光耀石':'Gleamstone','珍宝球':'Treasure Globe','幽黯欧米伽首领':'Umbral Omega Stellarys','雷伊涡轮 Alpha':'Raye Turbo Alpha',
+  '失落地宫61':'Sanctum 61','失落地宫62':'Sanctum 62'
  };
  const sorted=Object.keys(pairs).sort((a,b)=>b.length-a.length);
  const pattern=new RegExp(sorted.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
