@@ -55,6 +55,11 @@ class LocalHTTPServer(ThreadingHTTPServer):
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*a,**kw): super().__init__(*a,directory=str(ROOT),**kw)
     def log_message(self,*a): pass
+    def end_headers(self):
+        # The page and scripts are updated in place; never let the browser reuse a stale UI.
+        self.send_header('Cache-Control','no-store, max-age=0')
+        self.send_header('Pragma','no-cache')
+        super().end_headers()
     def handle(self):
         try: return super().handle()
         except ConnectionError: pass  # Browser cancelled/reloaded; no second response.
