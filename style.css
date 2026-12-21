@@ -34,3 +34,6 @@
 .overlay-mode{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#9ab2bbb8}.overlay-mode span{white-space:nowrap}.overlay-mode select{flex:1;min-width:0;font-size:11px;padding:6px 8px}
 #candidates.ambiguous button:first-child{background:#17232b;border-color:#263941}
 #candidates button.chosen{background:#183d32;border-color:#355f51}
+.manual-map{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11px;color:#91a3b0}
+.manual-map span{white-space:nowrap}
+.manual-map select{flex:1;min-width:0;font-size:11px;padding:6px 8px}

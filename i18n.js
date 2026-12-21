@@ -215,7 +215,7 @@ const I18N = (() => {
  "Alt+F4 是系统关闭快捷键，请换一个组合":"Alt+F4 closes the active window; choose another combination",
  "无效候选地图":"Invalid candidate map","无效候选序号":"Invalid candidate index","无效候选状态":"Invalid candidate state","无效候选选择":"Invalid candidate selection",
  "无可用快捷键":"No shortcut available","单键":"Single key",
- '评分相近，请选择地图':'Close scores — choose the map','前几名候选评分接近；请核对入口与房间，或从下方候选中选择。':'Top candidates have close scores. Check the entrance and rooms, or choose from the candidates below.','已手动确认地图；如与实际不符，可在下方改选其他候选。':'Map manually confirmed. If it is wrong, pick another candidate below.'
+ '评分相近，请选择地图':'Close scores — choose the map','前几名候选评分接近；请核对入口与房间，或从下方候选中选择。':'Top candidates have close scores. Check the entrance and rooms, or choose from the candidates below.','已手动确认地图；如与实际不符，可在下方改选其他候选。':'Map manually confirmed. If it is wrong, pick another candidate below.','手动指定':'Manual choice','手动指定地图':'Pick a map manually','自动匹配为':'Auto-matched as ','；当前保留你手动选择的地图。':'; keeping your manually chosen map.','识别不对？手动指定地图':'Wrong map? Choose manually','选择地图…':'Select a map…'
  };
  const sorted=Object.keys(pairs).sort((a,b)=>b.length-a.length);
  const pattern=new RegExp(sorted.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
@@ -223,7 +223,7 @@ const I18N = (() => {
  try { const saved=localStorage.getItem('aniimo-language'); language=saved==='en'?'en':'zh-CN'; } catch {}
  function t(value){
   if(language!=='en'||typeof value!=='string')return value;
-  return value.replace(/每 ([\d.]+) 秒/g,'Every $1 s').replace(/(\d+) 张地图 · 本地识别就绪/g,'$1 maps · Ready').replace(/正在索引 (\d+) 张地图…/g,'Indexing $1 maps…').replace(/(\d+) 条点位/g,'$1 markers').replace(/ 已记录 (\d+) 个有变化的探索画面。/g,' $1 distinct exploration frames recorded.').replace(/两门＋地形 (\d+)分/g,'Doors + terrain: $1').replace(/评分 ([\d.]+)/g,'Score $1').replace(/评分相近（前 (\d+) 名）：请从下方候选中选择正确的地图，点一下即可确认。/g,'Close scores (top $1): pick the correct map below; click a candidate to confirm.').replace(/(\d+) 个吻合特征/g,'$1 matching features').replace(/历史首选 (\d+) 次/g,'Top match in $1 frames').replace(/其余 (\d+) 个候选/g,'$1 more candidates').replace(pattern,key=>pairs[key]);
+  return value.replace(/每 ([\d.]+) 秒/g,'Every $1 s').replace(/(\d+) 张地图 · 本地识别就绪/g,'$1 maps · Ready').replace(/正在索引 (\d+) 张地图…/g,'Indexing $1 maps…').replace(/(\d+) 条点位/g,'$1 markers').replace(/ 已记录 (\d+) 个有变化的探索画面。/g,' $1 distinct exploration frames recorded.').replace(/两门＋地形 (\d+)分/g,'Doors + terrain: $1').replace(/评分 ([\d.]+)/g,'Score $1').replace(/评分相近（前 (\d+) 名）：请从下方候选中选择正确的地图，点一下即可确认。/g,'Close scores (top $1): pick the correct map below; click a candidate to confirm.').replace(/候选置信度不足（前 (\d+) 名）：请核对地图，点下方候选或悬浮窗箭头确认。/g,'Low confidence (top $1): check the map, then click a candidate or use the overlay arrows to confirm.').replace(/(\d+) 个吻合特征/g,'$1 matching features').replace(/历史首选 (\d+) 次/g,'Top match in $1 frames').replace(/其余 (\d+) 个候选/g,'$1 more candidates').replace(pattern,key=>pairs[key]);
  }
  const originals=new WeakMap(), attrs=new WeakMap();
  function text(node){const old=originals.get(node);const source=old&&node.nodeValue===old.output?old.source:node.nodeValue;const output=t(source);originals.set(node,{source,output});if(node.nodeValue!==output)node.nodeValue=output;}

@@ -334,6 +334,22 @@ function rememberPosition(candidate){
   tracking={id:candidate.id,position:candidate.position,scale:candidate.minimap_scale};trackedAt=Date.now();lastKnown={...candidate};
  }else if(candidate&&lastKnown?.id!==candidate.id){tracking=null;lastKnown=null;}
 }
+let lastCandidateTallies=new Map();
+function renderCandidates(tallies,ambiguous){
+ $('candidates').replaceChildren();$('candidates').classList.toggle('ambiguous',!!ambiguous);
+ for(const [index,c] of overlayCandidateData.entries()){
+  const tally=tallies.get(c.id),b=document.createElement('button');
+  const detail=c.method==='doors'?`两门＋地形 ${Math.round(c.score)}分`:c.method==='manual'?t('手动指定'):`评分 ${Number(c.score).toFixed(1)} · ${c.inliers} 个吻合特征`;
+  const rank=document.createElement('span');rank.className='candidate-rank';rank.textContent=String(index+1).padStart(2,'0');
+  const content=document.createElement('span'),title=document.createElement('span'),meta=document.createElement('span');
+  title.className='candidate-title';title.textContent=c.name;
+  meta.className='candidate-meta';meta.textContent=`${detail} · 历史首选 ${tally?.frames||0} 次`;
+  content.append(title,meta);b.append(rank,content);b.dataset.id=c.id;b.classList.toggle('chosen',!!manualMap&&manualMap.id===c.id);
+  b.title='地形分是相对匹配指标，不代表正确概率。';
+  b.onclick=()=>chooseCandidate(c);
+  $('candidates').append(b);
+ }
+}
 async function chooseCandidate(c){
  if(!c?.id)return;
  try{
@@ -343,9 +359,11 @@ async function chooseCandidate(c){
   $('result').textContent='已手动确认 · '+c.name;
   $('position-status').textContent=c.position?'已定位角色 · 可关闭大地图继续追踪':'已确认地图，请在大地图上标记角色位置';
   $('reason').textContent='已手动确认地图；如与实际不符，可在下方改选其他候选。';
-  $('candidates').querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b.dataset.id===c.id));
   overlayChoosing=false;
-  const i=overlayCandidateData.findIndex(x=>x.id===c.id);if(i>=0)overlayCandidateIndex=i;
+  let i=overlayCandidateData.findIndex(x=>x.id===c.id);
+  if(i<0){overlayCandidateData=[c,...overlayCandidateData].slice(0,5);overlayCandidates=overlayCandidateData.map(x=>({id:x.id,name:x.name}));i=0;}
+  overlayCandidateIndex=i;
+  renderCandidates(lastCandidateTallies,false);
   draw();publishOverlay(true);
  }catch(e){notice(e.message);}
 }
@@ -519,6 +537,23 @@ let drag=null;canvas.onpointerdown=e=>{if(e.button!==0)return;drag={x:e.clientX,
 new ResizeObserver(()=>fit()).observe($('mapwrap'));
 function preview(){if(!frame)return;const w=frame.videoWidth||frame.width,h=frame.videoHeight||frame.height,s=Math.min(1,800/Math.max(w,h));const pw=Math.round(w*s),ph=Math.round(h*s);if(cap.width!==pw||cap.height!==ph){cap.width=pw;cap.height=ph;}cc.clearRect(0,0,cap.width,cap.height);cc.drawImage(frame,0,0,cap.width,cap.height);previewFrameAt=Date.now();$('empty').hidden=true;}
 $('newrun').onclick=newRun;
+async function loadMapPicker(){
+ try{
+  const list=await fetch('/data/catalog.json',{cache:'no-store'}).then(r=>r.json());
+  const select=$('manual-map');if(!select)return;
+  for(const m of list){
+   if(!/^sanctum-/.test(m.id))continue;
+   const option=document.createElement('option');option.value=m.id;option.textContent=m.name;select.append(option);
+  }
+ }catch(e){}
+}
+if($('manual-map'))$('manual-map').onchange=e=>{
+ const id=e.target.value;e.target.value='';
+ if(!id)return;
+ const option=[...e.target.options].find(o=>o.value===id);
+ chooseCandidate({id,name:option?option.textContent:id,method:'manual'});
+};
+loadMapPicker();
 async function importFile(file){if(!file||!file.type.startsWith('image/'))return;stop();const im=await createImageBitmap(file);frame=im;cap.width=im.width;cap.height=im.height;newRun();$('capture-status').textContent='截图模式';preview();await identify();}
 $('file').onchange=e=>importFile(e.target.files[0]).catch(e=>notice(e.message));document.onpaste=e=>{const f=[...e.clipboardData.items].find(i=>i.type.startsWith('image/'));if(f)importFile(f.getAsFile()).catch(e=>notice(e.message));};
 let captureEpoch=0,firstFrameDeadline=0,receivedCaptureFrame=false;
@@ -658,8 +693,10 @@ async function identify(forceFull=false){
  }
  $('position-status').textContent='正在确认地图与位置';
  if(out.status==='loading'){overlayCandidates=[];overlayCandidateData=[];overlayCandidateIndex=0;overlayChoosing=false;if(!holdPosition())notice('地图索引仍在准备，稍后再识别。');draw();return;}
- if(out.status==='matched'){confirmMap(out.candidates?.[0]);g=generation;}
- const tallies=evidence(out,sig);result=out.status==='matched'?out.candidates[0]:null;
+ const tallies=evidence(out,sig);
+ const autoMatched=out.status==='matched'&&out.candidates?.[0]?out.candidates[0]:null;
+ if(autoMatched&&!manualMap){confirmMap(autoMatched);g=generation;}
+ result=autoMatched&&!manualMap?autoMatched:null;
  const ranked=[...(out.candidates||[])].sort((a,b)=>(tallies.get(b.id)?.value||0)-(tallies.get(a.id)?.value||0));
  const leader=ranked[0],lt=leader&&tallies.get(leader.id),runner=ranked[1]&&tallies.get(ranked[1].id);
  const currentLead=out.candidates?.[0],currentRunner=out.candidates?.[1];
@@ -667,13 +704,13 @@ async function identify(forceFull=false){
  const eligible=leader&&(leader.method==='doors'?leader.score>=45:leader.inliers>=10&&leader.score>=8);
  // Two distinct explored views can confirm a clearly leading candidate.
  // Repeating the same still image does not count as new evidence.
- const accumulated=!result&&clearLead&&eligible&&lt?.frames>=2&&lt.value>(runner?.value||0)*1.5;
+ const accumulated=!result&&!manualMap&&clearLead&&eligible&&lt?.frames>=2&&lt.value>(runner?.value||0)*1.5;
  if(accumulated)result=leader;
- if(out.status==='matched')manualMap=null;
- else if(accumulated&&manualMap&&manualMap.id!==result.id)manualMap=null;
- if(!result&&manualMap)result=(out.candidates||[]).find(c=>c.id===manualMap.id)||manualMap;
+ // A manual choice stays in force until a new run or an explicit switch.
+ if(manualMap)result=(out.candidates||[]).find(c=>c.id===manualMap.id)||manualMap;
  const ambiguous=out.status!=='matched'&&out.status!=='loading'&&!!out.ambiguous;
- const manual=!!result&&!!manualMap&&result.id===manualMap.id&&out.status!=='matched';
+ const manual=!!result&&!!manualMap&&result.id===manualMap.id;
+ const keepManual=manual&&!!autoMatched&&autoMatched.id!==manualMap.id;
  if(result){confirmMap(result);g=generation;rememberPosition(result);}
  const visibleCandidates=ranked.slice(0,5);
  overlayCandidateData=manual&&manualMap&&!visibleCandidates.some(c=>c.id===manualMap.id)?[manualMap,...visibleCandidates].slice(0,5):visibleCandidates;
@@ -681,25 +718,13 @@ async function identify(forceFull=false){
  const shownCandidateId=(result||leader)?.id;
  const shownIndex=overlayCandidateData.findIndex(c=>c.id===shownCandidateId);
  overlayCandidateIndex=shownIndex>=0?shownIndex:0;
- overlayChoosing=ambiguous&&!manual&&overlayCandidates.length>1;
+ overlayChoosing=!manual&&overlayCandidates.length>1&&(ambiguous||(!result&&out.status!=='matched'));
  $('position-status').textContent=result?.position?(out.position_source==='manual'?'手动位置 · 点重置恢复自动追踪':'已定位角色 · 可关闭大地图继续追踪'):out.position_source==='auto'?'已看到箭头，但尚未确认地图位置':'当前画面无法定位角色';
  $('result').textContent=result?(manual?'已手动确认 · ':accumulated?'探索推测 · ':'当前匹配 · ')+result.name:ambiguous?'评分相近，请选择地图':out.status==='uncertain'?'仍有多个候选':'当前画面无法确认';
- const pickPrompt=ambiguous&&!manual?'评分相近（前 '+(out.close_count||2)+' 名）：请从下方候选中选择正确的地图，点一下即可确认。':null;
- const baseReason=manual?'已手动确认地图；如与实际不符，可在下方改选其他候选。':pickPrompt||(accumulated?'连续探索更支持这张地图，仍请核对主门和岔路。':out.reason);
+ const pickPrompt=manual?null:ambiguous?'评分相近（前 '+(out.close_count||2)+' 名）：请从下方候选中选择正确的地图，点一下即可确认。':(!result&&overlayCandidates.length>0?'候选置信度不足（前 '+overlayCandidates.length+' 名）：请核对地图，点下方候选或悬浮窗箭头确认。':null);
+ const baseReason=manual?(keepManual?t('自动匹配为')+autoMatched.name+t('；当前保留你手动选择的地图。'):'已手动确认地图；如与实际不符，可在下方改选其他候选。'):pickPrompt||(accumulated?'连续探索更支持这张地图，仍请核对主门和岔路。':out.reason);
  $('reason').textContent=baseReason+` 已记录 ${history.length} 个有变化的探索画面。`;
- $('candidates').replaceChildren();$('candidates').classList.toggle('ambiguous',ambiguous);
- for(const [index,c] of overlayCandidateData.entries()){
-  const tally=tallies.get(c.id),b=document.createElement('button');
-  const detail=c.method==='doors'?`两门＋地形 ${Math.round(c.score)}分`:`评分 ${Number(c.score).toFixed(1)} · ${c.inliers} 个吻合特征`;
-  const rank=document.createElement('span');rank.className='candidate-rank';rank.textContent=String(index+1).padStart(2,'0');
-  const content=document.createElement('span'),title=document.createElement('span'),meta=document.createElement('span');
-  title.className='candidate-title';title.textContent=c.name;
-  meta.className='candidate-meta';meta.textContent=`${detail} · 历史首选 ${tally?.frames||0} 次`;
-  content.append(title,meta);b.append(rank,content);b.dataset.id=c.id;b.classList.toggle('chosen',!!manualMap&&manualMap.id===c.id);
-  b.title='地形分是相对匹配指标，不代表正确概率。';
-  b.onclick=()=>chooseCandidate(c);
-  $('candidates').append(b);
- }
+ lastCandidateTallies=tallies;renderCandidates(tallies,ambiguous);
  if(!result)holdPosition();
  const displayed=result||leader;
  if(displayed&&current?.id!==displayed.id)await loadMap(displayed.id);

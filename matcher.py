@@ -110,7 +110,8 @@ class Matcher:
             if des is None or len(kp)<12: return {'status':'unknown','candidates':[], 'reason':'画面信息不足，请打开地图并扩大可见区域。'}
             pts = np.float32([k.pt for k in kp])
             bf = cv2.BFMatcher()
-            results = []
+            results = []       # spatially distributed matches: strong enough to lock a map
+            near = []          # compact repeated-room matches: kept only as choices for the user
             for m, scale, target, desc in self.maps:
                 if m['id'].startswith('egg-heist') and m['id']!='egg-heist':continue
                 if desc is None: continue
@@ -129,7 +130,6 @@ class Matcher:
                 n = int(ins.sum()); ratio=n/len(good)
                 if n<7 or ratio<.32: continue
                 spread = cv2.contourArea(cv2.convexHull(src[ins])) / (small.shape[0]*small.shape[1])
-                if spread < .012: continue
                 corners = np.float32([[0,0],[w*qs,0],[w*qs,h*qs],[0,h*qs]])
                 polygon = (corners @ H[:,:2].T+H[:,2])/scale
                 center = (np.float32([w*qs/2,h*qs/2])@H[:,:2].T+H[:,2])/scale
@@ -140,12 +140,25 @@ class Matcher:
                     pos = ((np.float32(anchor)*[w*qs,h*qs])@H[:,:2].T+H[:,2])/scale
                     pos = pos.tolist()
                 residual=float(np.median(np.linalg.norm(src[ins]@H[:,:2].T+H[:,2]-dst[ins],axis=1)))
-                results.append({'id':m['id'],'name':m['name'],'score':round(score,2),'inliers':n,'inlier_ratio':round(ratio,3),'residual':round(residual,3),'coverage':round(spread,3),'polygon':polygon.tolist(),'position':pos,'center':center.tolist()})
+                entry = {'id':m['id'],'name':m['name'],'method':'full','score':round(score,2),'inliers':n,'inlier_ratio':round(ratio,3),'residual':round(residual,3),'coverage':round(spread,3),'polygon':polygon.tolist(),'position':pos,'center':center.tolist()}
+                if spread >= .012:
+                    results.append(entry)
+                elif n >= 12 and ratio >= .5 and residual <= 2.5:
+                    # A barely explored map only covers one room, so spread stays low; still
+                    # expose these as alternatives so the user can pick when top-1 is wrong.
+                    near.append(entry)
             results.sort(key=lambda r:r['score'],reverse=True)
+            near.sort(key=lambda r:r['score'],reverse=True)
             best = results[0] if results else None
-            certain = bool(best and best['inliers']>=14 and best['score']>=12 and (len(results)==1 or best['score']>results[1]['score']*1.4))
+            # A single compact match on a barely explored map is not enough to auto-confirm.
+            certain = bool(best and best['inliers']>=14 and best['score']>=18 and (len(results)==1 or best['score']>results[1]['score']*1.4))
             # Fog and zoom-out shrink the terrain's share of the whole frame.
             # Strong, spatially distributed geometric support can still lock it.
             strong=bool(best and best['inliers']>=24 and best['inlier_ratio']>=.65 and best['residual']<=2.5 and all(best['inliers']>r['inliers']*1.5 for r in results[1:]))
             certain=certain or strong
-            return self._annotate_candidates({'status':'matched' if certain else ('uncertain' if best else 'unknown'),'candidates':results[:5], 'reason':'局部房间可能重复；请走到岔路或扩大地图范围。' if not certain else '已匹配地图形状；请结合入口与房间核对。'})
+            shown=[]
+            for row in sorted(results+near, key=lambda r:r['score'], reverse=True):
+                if any(row['id']==x['id'] for x in shown): continue
+                shown.append(row)
+                if len(shown)==5: break
+            return self._annotate_candidates({'status':'matched' if certain else ('uncertain' if shown else 'unknown'),'candidates':shown, 'reason':'局部房间可能重复；请走到岔路或扩大地图范围。' if not certain else '已匹配地图形状；请结合入口与房间核对。'})
