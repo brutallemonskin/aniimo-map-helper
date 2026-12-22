@@ -14,15 +14,13 @@ KEYS={**{chr(k):k for k in range(65,91)},**{str(k):48+k for k in range(10)},
 
 def parse_binding(text):
     if not isinstance(text,str) or len(text)>40:raise ValueError('无效快捷键')
-    parts=text.split('+')
-    if any(not part for part in parts):raise ValueError('无效快捷键')
-    mods=parts[:-1];key=parts[-1]
-    if len(set(mods))!=len(mods) or any(m not in MODIFIERS for m in mods) or key not in KEYS:
-        raise ValueError('请选择字母、数字、方向键或 F1–F11；修饰键可选')
+    parts=text.split('+');mods=parts[:-1];key=parts[-1]
+    if not mods or len(set(mods))!=len(mods) or any(m not in MODIFIERS for m in mods) or key not in KEYS:
+        raise ValueError('请选择 Ctrl 或 Alt 配合字母、数字、方向键或 F1–F11')
     bits=sum(MODIFIERS[m] for m in mods)
-    if mods and not bits&3:raise ValueError('组合键需包含 Ctrl 或 Alt；修饰键留空可直接单键触发')
+    if not bits&3:raise ValueError('快捷键至少需要 Ctrl 或 Alt')
     if bits==1 and key=='F4':raise ValueError('Alt+F4 是系统关闭快捷键，请换一个组合')
-    canonical=('+'.join(m for m in ('Ctrl','Alt','Shift') if m in mods)+'+' if mods else '')+key
+    canonical='+'.join(m for m in ('Ctrl','Alt','Shift') if m in mods)+'+'+key
     return canonical,bits,KEYS[key]
 
 def validate(bindings):
