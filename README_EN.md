@@ -1,8 +1,8 @@
-v0.4.3 adds selectable route goals, persistent numbered player map notes with annotated PNG exports, reviewed passages on Sanctum 35, and stricter capture-window identity checks. The optional WGC diagnostics now distinguish support, window/monitor/picker item creation and actual frame delivery, with read-only service and related event metadata. WGC-only; affected-device failures are not confirmed fixed.
+v0.4.4 adds S2 season maps: Crystal Cavern 71–80 and sanctums 61–62 with their marker categories and icons. It also updates the base maps and points for sanctums 31, 33 and 38, keeps the overlay hidden until toggled with the shortcut, adds candidate switching, close-score prompts and manual map selection, and removes automatic failed-frame saving.
 
 Overlay update: black map voids are transparent and dark terrain backdrops are reduced. Bright terrain and separately drawn marker artwork remain intact. The processed terrain is cached between position updates.
 
-**[Download v0.4.3](https://github.com/brutallemonskin/aniimo-map-helper/releases/tag/v0.4.3).** Uses native capture exclusively, isolates capture failures, adds detailed diagnostics, improves overlay dragging/resizing and clears expedition records on confirmed map changes. The `0xC0000409` capture startup crash reported on some Windows 10 devices remains unresolved.
+**[Download v0.4.4](https://github.com/wangyongshun98/aniimo-map-helper/releases/tag/v0.4.4).** Uses native capture exclusively, isolates capture failures, adds detailed diagnostics, improves overlay dragging/resizing and clears expedition records on confirmed map changes. The `0xC0000409` capture startup crash reported on some Windows 10 devices remains unresolved.
 
 # Aniimo Map Navigator
 
@@ -16,7 +16,7 @@ A local map companion for Aniimo's Egg Heist mode on Windows 10/11 x64.
 4. Click **Local capture**, select the Aniimo window and connect. This is the only live capture method; screenshot import remains available.
 5. Enter a dungeon and open the full game map to identify the map and calibrate your position.
 6. Close the game map to continue tracking from the minimap. Keep the helper and native capture running.
-7. Use **Game overlay** to display the translucent map over the game.
+7. Click **Game overlay** to enable it. To avoid covering the game by default, the overlay starts hidden; press **Alt+Shift+H** (or **Show overlay** on the page) to show it, and press again to hide it. Under **Game overlay → Display mode** you can also switch to **Cover game map**, which automatically fills the game window's client area while the in-game map is open and hides when it closes; switch back to **Floating window** anytime.
 8. Confirmed map changes automatically clear old trails, collected markers, loot and routes. Use **New run** if the next run uses the same layout. Double-click **退出助手.exe** (Exit helper) when finished. It closes helper services and overlays across folders and versions in your current desktop session, including native capture; unrelated Python programs are preserved. Close the helper browser tabs or stop browser sharing separately.
 
 The language menu switches instantly without resetting the current map or player position. Your selection is saved in this browser; first use defaults to Chinese.
@@ -26,25 +26,33 @@ The language menu switches instantly without resetting the current map or player
 - Drag the title bar to move the window. Drag an edge or corner to resize it proportionally.
 - Use **− / +** to change opacity. Size, position and opacity are saved automatically.
 - **Alt+Shift+M** toggles click-through; unlock it before moving or resizing.
-- **Alt+Shift+H** shows or hides the overlay.
+- **Alt+Shift+H** shows or hides the overlay; every time the overlay is enabled it starts hidden, while recognition and tracking continue in the background.
+- Matching lists the five highest-scoring candidates (first one previewed by default). Pick one on the page, or use the `◀ n/total ▶` bar under the overlay title bar and click its arrows. When close scores need confirmation, the overlay temporarily disables click-through; if it was hidden, it appears just for the choice and then restores its previous hidden/click-through state. An already-visible overlay stays visible. When little of the map is explored, maps that only fit a single room are still listed as alternatives and a **low confidence** prompt appears; the overlay likewise unlocks click-through and shows briefly for confirmation. If the correct map is not listed, pick it from **Wrong map? Choose manually** below the candidates. A manual choice stays active until **New run** or another selection (a confident match for a different map is shown as a hint but will not override it).
 - **Alt+Shift+Up / Down** makes the overlay more opaque / more transparent.
 - Expand **Keyboard shortcuts** below **Game overlay** to change all four combinations. Save applies immediately while the overlay is open, and preferences persist across restarts. If a combination is unavailable, the previous working shortcuts are restored and the page shows the conflict. **Restore defaults** resets these four shortcuts.
 
 ## Features and limits
 
-Includes 32 maps (ordinary island mode only), map matching, automatic map switching, minimap position tracking, yellow-arrow and blue/white star-pattern egg recognition, island region views and marker filters. Choose a 0.25s, 0.5s, 1s, 2s or 3s scan interval; your choice is saved. First use defaults to 0.5 seconds. Legacy Automatic preferences migrate once to 0.5 seconds; other manual settings are retained. Automatic performance remains available as an optional setting. Unchanged minimap results are reused, egg detection searches smaller candidate regions, uniform frames are skipped early, and slow scans leave idle time. Processing time depends on hardware.
+Includes 44 maps (ordinary island mode only), including the new Crystal Cavern layouts 71–80 and sanctums 61–62, plus map matching, automatic map switching, minimap position tracking, yellow-arrow and blue/white star-pattern egg recognition, island region views and marker filters. Choose a 0.25s, 0.5s, 1s, 2s or 3s scan interval; your choice is saved. First use defaults to 0.5 seconds. Legacy Automatic preferences migrate once to 0.5 seconds; other manual settings are retained. Automatic performance remains available as an optional setting. Unchanged minimap results are reused, egg detection searches smaller candidate regions, uniform frames are skipped early, and slow scans leave idle time. Processing time depends on hardware.
 
 When the map is obscured or cannot be matched, the helper keeps the last known position. This is not a guarantee that the player has remained stationary. Reopen the full game map to recalibrate if tracking drifts.
 
 English UI, status messages, categories and overlay controls are included. Unverified creature/item proper names keep their source spelling alongside an English category. Region names are descriptive translations, not verified official English names. Compatibility with English-language game capture has not yet been verified; screen layout and icon changes can affect matching.
 
-Screenshots are processed on your own computer, not uploaded to a cloud service. The helper does not read game memory or control character movement. Closing the browser page ends its sharing and scans but leaves the local server running. Use 退出助手.exe to close the server and overlay and release memory and the local port. Keep the extracted folder intact. Window settings, logs and process IDs may be written locally.
+Screenshots are processed on your own computer, not uploaded to a cloud service. They are not saved automatically; only map-note screenshots that you explicitly attach are kept. The helper does not read game memory or control character movement. Closing the browser page ends its sharing and scans but leaves the local server running. Use 退出助手.exe to close the server and overlay and release memory and the local port. Keep the extracted folder intact. Window settings, logs and process IDs may be written locally.
+
+## Crystal Cavern and new sanctums (S2)
+
+- Adds 12 searchable maps: Crystal Cavern 71–80 and sanctums 61–62, converted with `tools/build_s2_maps.py` from data scraped from aniimoguide.com. The original 32 maps are unchanged.
+- New marker categories: rare chests, chests, diggable spots, breakable pots, Alpha Aniimo, Omega Aniimo, Tide Pearl Altars and Umbral Malevsera; doors, nests, gold key rooms and limited-time challenges reuse the existing categories.
+- The **Gold chests** route goal includes both the existing legendary chests and Crystal Cavern rare chests. Tide/water-level mechanics are not modelled by routing; routes follow atlas floor only and must be checked in game.
+- Crystal Cavern 71–80 and sanctums 61–62 appear only in the Nightmare / Chaos pools.
 
 ## Source usage
 
 On Windows x64 with Python 3.13, install `requirements.txt` and run `python server.py`. Open `http://127.0.0.1:18731`. See `build_portable.py` for the portable build allowlist and `THIRD_PARTY_NOTICES.md` for attribution and dependency notices.
 
-Maps and points are sourced from Wikily. Aniimo and its artwork belong to their respective rights holders.
+Maps and points are sourced from Wikily, except the new Crystal Cavern 71–80 / sanctums 61–62 and their icons, which come from aniimoguide. Aniimo and its artwork belong to their respective rights holders.
 
 ## Rainbow loot hints (experimental)
 

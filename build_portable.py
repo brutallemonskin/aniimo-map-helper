@@ -12,7 +12,7 @@ import zipfile
 
 ROOT=Path(__file__).resolve().parent
 SOURCE_RUNTIME=Path(sys.executable).parent
-OUTPUT=ROOT/'portable'/'aniimo_map_helper_v0.4.3'
+OUTPUT=ROOT/'portable'/'aniimo_map_helper_v0.4.4'
 if OUTPUT.exists(): raise SystemExit('Output exists; choose a new version before rebuilding.')
 APP=OUTPUT/'app'; RUNTIME=OUTPUT/'runtime'
 APP.mkdir(parents=True); (RUNTIME/'Lib/site-packages').mkdir(parents=True)
@@ -63,10 +63,10 @@ for source,target,extra in [('Fixture.cs',DIAGNOSTICS/'Fixture.exe',['/target:wi
                             ('Launcher.cs',OUTPUT/'采集兼容性诊断.exe',['/target:exe'])]:
     subprocess.run([str(compiler),'/nologo','/platform:x64','/out:'+str(target),*extra,str(ROOT/'diagnostics'/source)],check=True)
 shutil.copy2(ROOT/'更新说明.txt',OUTPUT/'更新说明.txt')
-(OUTPUT/'使用说明.txt').write_text('''伊莫 · 地宫领航 便携版 v0.4.3（Windows 10/11 x64）
+(OUTPUT/'使用说明.txt').write_text('''伊莫 · 地宫领航 便携版 v0.4.4（Windows 10/11 x64）
 
 启动时若有其他版本正在运行，会询问是否切换；同意后需重新选择游戏窗口。
-新增路线目标选择、地图纠错与实测记录、失落地宫 35 局部通道修正、采集目标核对及扩展 WGC 诊断。详见根目录“更新说明.txt”。
+新增 S2 赛季地图：晶矿洞 71–80 与失落地宫 61、62（共 44 张），新增点位分类与图标；更新 31/33/38 号地宫底图；悬浮窗默认隐藏、候选切换与手动指定地图。详见根目录“更新说明.txt”。
 采集失败时可双击“采集兼容性诊断.exe”，结果保存在“诊断报告”中；无需游戏或管理员权限。
 首次打开默认中文。可在右上角切换 English，手动选择的语言偏好自动保存。
 
@@ -106,7 +106,7 @@ shutil.copy2(ROOT/'更新说明.txt',OUTPUT/'更新说明.txt')
 本地模式的读取节奏由服务端控制，避免普通后台网页定时器降频；仍需保持网页运行。关闭网页、标签页被系统冻结或丢弃后约 20 秒自动释放，需要重新连接。最小化、窗口关闭或无新帧时保留位置，不使用旧画面确认新位置。采集仅在手动选择窗口并连接后开始。停止按钮立即结束采集。
 本版已用独立 Windows 窗口回放真实截图，验证大地图校准转小地图追踪、DPI 裁剪和间隔切换；尚需真实游戏全屏、不同显卡和低配置电脑实测，不能承诺所有设备都更快或解决所有丢失。
 整个文件夹均需保留；无需安装 Python、无需管理员权限、不写入开机启动。
-首次启动会索引 32 张地图，请等待“本地识别就绪”。可选择 0.25 秒、0.5 秒、1 秒、2 秒或 3 秒识别间隔，自动保存；首次使用默认 0.5 秒，已有手动选择会保留；实际速度取决于机器。
+首次启动会索引 44 张地图，请等待“本地识别就绪”。可选择 0.25 秒、0.5 秒、1 秒、2 秒或 3 秒识别间隔，自动保存；首次使用默认 0.5 秒，已有手动选择会保留；实际速度取决于机器。
 彩虹掉落提示（试用）：连续识别到疑似光柱且小地图定位有效时，记录发现时玩家所在位置附近；非掉落物精确坐标，可能误报。网页地图与悬浮窗同步显示，可移除或清空，新一局清空。刷新页面也会清空。
 海岛普通模式已有截图校准，小队海岛和不同分辨率仍需更多实测。
 图片在本机处理，不上传云端；日志和进程号可能写在 app 目录。

@@ -166,6 +166,62 @@
       "source": "https://aniimotools.dev/assets/lost-sanctum/marks/challenge.webp",
       "page": "https://aniimotools.dev/map/lost-sanctum/",
       "sha256": "3ec9aa716ac9507b42f8d60bf14d2133c5649b26b789be61e025dcad2e19f271"
+    },
+    "s2-rare-chests": {
+      "source": "https://aniimoguide.com/images/map/icons/UI_Icon_MarkPoint_TreasureChest.webp",
+      "page": "https://aniimoguide.com/interactive-map/egg-heist",
+      "name": "稀有宝箱",
+      "file": "/data/icons/s2-rare-chests.webp",
+      "sha256": "40cb2e68c36cc704c8d157c63beb9fe40b827ec7f864272d54d6593432d46543"
+    },
+    "s2-chests": {
+      "source": "https://aniimoguide.com/images/map/icons/UI_Icon_MarkPoint_Chest.webp",
+      "page": "https://aniimoguide.com/interactive-map/egg-heist",
+      "name": "宝箱",
+      "file": "/data/icons/s2-chests.webp",
+      "sha256": "41c1c664b55cea8ba9711621ff31d8188b6a9587146ecc05a30c3f123b11678f"
+    },
+    "s2-loot-piles": {
+      "source": "https://aniimoguide.com/images/map/icons/idyll-disc-Dig.webp",
+      "page": "https://aniimoguide.com/interactive-map/egg-heist",
+      "name": "可挖掘物",
+      "file": "/data/icons/s2-loot-piles.webp",
+      "sha256": "e13eff9b2260ce8f744d48c9fad4f322dab5e94ff9fd83ebaeb047c29e88c62b"
+    },
+    "s2-pots": {
+      "source": "https://aniimoguide.com/images/map/icons/idyll-disc-BreakablePot.webp",
+      "page": "https://aniimoguide.com/interactive-map/egg-heist",
+      "name": "可破坏陶罐",
+      "file": "/data/icons/s2-pots.webp",
+      "sha256": "f0d6e2471155d6e707ea24002dc22b827f7908fb401ab1a84809d7f0902d7d3b"
+    },
+    "s2-alphas": {
+      "source": "https://aniimoguide.com/images/map/icons/UI_Icon_MarkFilter_Chief.webp",
+      "page": "https://aniimoguide.com/interactive-map/egg-heist",
+      "name": "区域首领",
+      "file": "/data/icons/s2-alphas.webp",
+      "sha256": "9cbf8c080a71562a347410c70f8610fbcc45ac1f91dd9327cba43fc64dca641f"
+    },
+    "s2-omegas": {
+      "source": "https://aniimoguide.com/images/map/icons/UI_Icon_MarkFilter_Boss.webp",
+      "page": "https://aniimoguide.com/interactive-map/egg-heist",
+      "name": "欧米伽首领",
+      "file": "/data/icons/s2-omegas.webp",
+      "sha256": "adeb85925f6b5c9035adc3397f87b5a0db8ab12fdf2c959c04171a84bda0d547"
+    },
+    "s2-tide-altars": {
+      "source": "https://aniimoguide.com/images/map/icons/Img_Map_Mark_GrabEgg_Poi_Icon_Crystal.webp",
+      "page": "https://aniimoguide.com/interactive-map/egg-heist",
+      "name": "海潮珠祭坛",
+      "file": "/data/icons/s2-tide-altars.webp",
+      "sha256": "e565effc6ae74f55c0179a140445322c6e5e608397dec7696ba07c2d6bb1d97e"
+    },
+    "s2-malevsera": {
+      "source": "https://aniimoguide.com/images/map/icons/UI_Icon_Map_Enemy.webp",
+      "page": "https://aniimoguide.com/interactive-map/egg-heist",
+      "name": "幽黯魔海蝶",
+      "file": "/data/icons/s2-malevsera.webp",
+      "sha256": "965e259922e7f263bb9f2d66e7d9a9ae8ed1aba7e1078b9ec1483e5d5d8712c1"
     }
   },
   "creatures": {

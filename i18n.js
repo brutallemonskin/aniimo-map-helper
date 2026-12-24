@@ -195,7 +195,23 @@ const I18N = (() => {
  '已看到小地图，请先打开大地图确认本局地图。':'Minimap detected. Open the full map to confirm this run.','小地图遮挡较多，暂时无法确认位置。':'Minimap obstructed; position unavailable.','请先确认地图。':'Confirm the map first.','请打开大地图校准角色起点。':'Open the full map to calibrate the starting position.','起点超出地图，请重新打开大地图校准。':'Starting position is out of bounds. Reopen the full map.','小地图比例不匹配，请打开大地图校准。':'Minimap scale mismatch. Open the full map to recalibrate.','小地图地形暂不明确，位置已隐藏；可打开大地图重新校准。':'Minimap terrain is unclear. Open the full map to recalibrate.','正在用小地图地形更新位置；打开大地图可重新校准。':'Updating from minimap terrain. Open the full map to recalibrate.',
  '地宫外 · 抢蛋海岛':'Island · Egg Heist','地宫外 · 小队海岛':'Island · Team mode','6钥匙奖励房':'6-key reward room','失落地宫':'Sanctum ',
  '侧入口':'Side entrance','入口':'Entrance','极巨黯虹蛋':'Giant egg','伊莫出生点':'Aniimo spawns','撤离传送阵':'Extraction portal','绿色宝箱':'Uncommon chests','蓝钥匙房':'Blue key rooms','蛋巢':'Egg nests','金色宝箱':'Legendary chests','蓝色宝箱':'Rare chests','传送器':'Teleporters','独特房间':'Unique rooms','金钥匙房':'Gold key rooms','紫色宝箱':'Epic chests','紫钥匙房':'Purple key rooms','商人':'Merchants','蛋船':'Egg boats','金币怪出没':'Coin creature spawns','可收集物':'Collectibles','宝箱':'Chests','房间':'Rooms','伊莫':'Aniimo',
- '悬浮窗需要 Windows':'The overlay requires Windows','无效悬浮窗数据':'Invalid overlay data','无效悬浮窗操作':'Invalid overlay action','图片过大':'Image too large','无效图片或图片过大':'Invalid image or image too large','无效位置':'Invalid position','无效追踪地图':'Invalid tracking map','无效追踪位置':'Invalid tracking position','无效小地图比例':'Invalid minimap scale','无效海岛模式':'Invalid island mode'
+ '悬浮窗需要 Windows':'The overlay requires Windows','无效悬浮窗数据':'Invalid overlay data','无效悬浮窗操作':'Invalid overlay action','图片过大':'Image too large','无效图片或图片过大':'Invalid image or image too large','无效位置':'Invalid position','无效追踪地图':'Invalid tracking map','无效追踪位置':'Invalid tracking position','无效小地图比例':'Invalid minimap scale','无效海岛模式':'Invalid island mode',
+  '晶矿洞':'Crystal Cavern ',
+  '稀有宝箱':'Rare chests','可挖掘物':'Diggable spots','可破坏陶罐':'Breakable pots','区域首领':'Alpha Aniimo','欧米伽首领':'Omega Aniimo','海潮珠祭坛':'Tide Pearl Altars','幽黯魔海蝶':'Umbral Malevsera',
+  '晶簇棺椁':'Crystal-Crusted Coffin','光耀石':'Gleamstone','珍宝球':'Treasure Globe','幽黯欧米伽首领':'Umbral Omega Stellarys','雷伊涡轮 Alpha':'Raye Turbo Alpha',
+  '失落地宫61':'Sanctum 61','失落地宫62':'Sanctum 62',
+  '关闭悬浮窗':'Close overlay','游戏悬浮窗':'Game overlay','显示悬浮窗':'Show overlay','隐藏悬浮窗':'Hide overlay',
+  '悬浮窗已隐藏，按快捷键显示':'Overlay hidden; press the shortcut to show','悬浮窗已显示，按快捷键隐藏或显示':'Overlay visible; press the shortcut to hide or show',
+  '置顶半透明地图 · 默认隐藏，按快捷键显示 / 隐藏':'Always-on-top translucent map · Hidden by default; shortcut shows or hides it',
+  '悬浮窗暂未同步，请检查本地服务。':'Overlay is not syncing; check the local helper.','悬浮窗未启动：':'Overlay did not start: ',
+  '显示模式':'Display mode','悬浮窗模式':'Overlay mode','悬浮窗（快捷键显示 / 隐藏）':'Floating window (shortcut show / hide)','覆盖大地图（打开大地图时自动显示）':'Cover game map (auto-show while map is open)',
+  '覆盖地图模式 · 打开游戏大地图时自动全屏显示，关闭地图后隐藏':'Cover map mode · Fills the screen while the in-game map is open and hides when it closes',
+  '覆盖地图模式 · 已开启，当前正在显示':'Cover map mode · On, currently showing','覆盖地图模式 · 已开启，等待打开游戏大地图':'Cover map mode · On, waiting for the in-game map',
+  "请选择 Ctrl 或 Alt 配合字母、数字、方向键或 F1–F11":"Choose Ctrl or Alt with a letter, digit, arrow key or F1–F11",
+ "快捷键至少需要 Ctrl 或 Alt":"Shortcuts need Ctrl or Alt",
+ "Alt+F4 是系统关闭快捷键，请换一个组合":"Alt+F4 closes the active window; choose another combination",
+ "无效候选地图":"Invalid candidate map","无效候选序号":"Invalid candidate index","无效候选状态":"Invalid candidate state","无效候选选择":"Invalid candidate selection",
+ '评分相近，请选择地图':'Close scores — choose the map','前几名候选评分接近；请核对入口与房间，或从下方候选中选择。':'Top candidates have close scores. Check the entrance and rooms, or choose from the candidates below.','已手动确认地图；如与实际不符，可在下方改选其他候选。':'Map manually confirmed. If it is wrong, pick another candidate below.','手动指定':'Manual choice','手动指定地图':'Pick a map manually','自动匹配为':'Auto-matched as ','；当前保留你手动选择的地图。':'; keeping your manually chosen map.','识别不对？手动指定地图':'Wrong map? Choose manually','选择地图…':'Select a map…'
  };
  const sorted=Object.keys(pairs).sort((a,b)=>b.length-a.length);
  const pattern=new RegExp(sorted.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
@@ -203,7 +219,7 @@ const I18N = (() => {
  try { const saved=localStorage.getItem('aniimo-language'); language=saved==='en'?'en':'zh-CN'; } catch {}
  function t(value){
   if(language!=='en'||typeof value!=='string')return value;
-  return value.replace(/每 ([\d.]+) 秒/g,'Every $1 s').replace(/(\d+) 张地图 · 本地识别就绪/g,'$1 maps · Ready').replace(/正在索引 (\d+) 张地图…/g,'Indexing $1 maps…').replace(/(\d+) 条点位/g,'$1 markers').replace(/ 已记录 (\d+) 个有变化的探索画面。/g,' $1 distinct exploration frames recorded.').replace(/两门＋地形 (\d+)分/g,'Doors + terrain: $1').replace(/(\d+) 个吻合特征/g,'$1 matching features').replace(/历史首选 (\d+) 次/g,'Top match in $1 frames').replace(/其余 (\d+) 个候选/g,'$1 more candidates').replace(pattern,key=>pairs[key]);
+  return value.replace(/每 ([\d.]+) 秒/g,'Every $1 s').replace(/(\d+) 张地图 · 本地识别就绪/g,'$1 maps · Ready').replace(/正在索引 (\d+) 张地图…/g,'Indexing $1 maps…').replace(/(\d+) 条点位/g,'$1 markers').replace(/ 已记录 (\d+) 个有变化的探索画面。/g,' $1 distinct exploration frames recorded.').replace(/两门＋地形 (\d+)分/g,'Doors + terrain: $1').replace(/评分 ([\d.]+)/g,'Score $1').replace(/评分相近（前 (\d+) 名）：请从下方候选中选择正确的地图，点一下即可确认。/g,'Close scores (top $1): pick the correct map below; click a candidate to confirm.').replace(/候选置信度不足（前 (\d+) 名）：请核对地图，点下方候选或悬浮窗箭头确认。/g,'Low confidence (top $1): check the map, then click a candidate or use the overlay arrows to confirm.').replace(/(\d+) 个吻合特征/g,'$1 matching features').replace(/历史首选 (\d+) 次/g,'Top match in $1 frames').replace(/其余 (\d+) 个候选/g,'$1 more candidates').replace(pattern,key=>pairs[key]);
  }
  const originals=new WeakMap(), attrs=new WeakMap();
  function text(node){const old=originals.get(node);const source=old&&node.nodeValue===old.output?old.source:node.nodeValue;const output=t(source);originals.set(node,{source,output});if(node.nodeValue!==output)node.nodeValue=output;}

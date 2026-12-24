@@ -6,6 +6,8 @@
 - https://wikily.gg/zh-cn/aniimo/egg-heist
 - https://wikily.gg/zh-cn/aniimo/egg-heist-team-mode
 
+新增的晶矿洞 71–80、失落地宫 61/62 的底图、点位与分类图标来源于 aniimoguide 的交互地图（https://aniimoguide.com/interactive-map/egg-heist?sanctum=61 等对应布局页面及 `https://aniimoguide.com/images/map/` 下的图片文件），经 `tools/build_s2_maps.py` 转换为本地数据格式。
+
 各地图 JSON 中保留具体来源链接。相关游戏素材、名称与标识归各自权利人所有。
 
 便携版包含 Python、NumPy、OpenCV 和 Pillow。其许可及相关第三方声明保留于 `runtime/LICENSE.txt` 和 `runtime/Lib/site-packages/` 下相应的 `*.dist-info` 目录。地图素材不适用这些软件运行库的许可。

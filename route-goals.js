@@ -1,7 +1,7 @@
 /* Route preferences are independent of marker visibility and run completion. */
 const RouteGoals=(()=>{
- const presets={egg:['egg-nests'],gold:['chests-legendary'],both:['egg-nests','chests-legendary']};
- const categories=['egg-nests','chests-legendary','merchants','side-entrance'];
+ const presets={egg:['egg-nests'],gold:['chests-legendary','s2-rare-chests'],both:['egg-nests','chests-legendary','s2-rare-chests']};
+ const categories=['egg-nests','chests-legendary','s2-rare-chests','merchants','side-entrance'];
  let mode='egg',custom={};
  try{const s=JSON.parse(localStorage.getItem('aniimo-route-goals')||'{}');if([...Object.keys(presets),'custom'].includes(s.mode))mode=s.mode;if(s.custom&&typeof s.custom==='object'&&!Array.isArray(s.custom))custom=s.custom;}catch{}
  const el=id=>document.getElementById(id),key=p=>NavigatorTools.pointKey(p);

@@ -7,7 +7,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from matcher import Matcher
 from overlay_bridge import OverlayBridge
 from route_planner import RoutePlanner
-from native_capture import windows, small_preview
+from native_capture import windows, small_preview, client_rect
 from capture_process import IsolatedCapture
 from field_notes import FieldNotes
 
@@ -47,6 +47,11 @@ class LocalHTTPServer(ThreadingHTTPServer):
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*a,**kw): super().__init__(*a,directory=str(ROOT),**kw)
     def log_message(self,*a): pass
+    def end_headers(self):
+        # The page and scripts are updated in place; never let the browser reuse a stale UI.
+        self.send_header('Cache-Control','no-store, max-age=0')
+        self.send_header('Pragma','no-cache')
+        super().end_headers()
     def handle(self):
         try: return super().handle()
         except ConnectionError: pass  # Browser cancelled/reloaded; no second response.
@@ -58,7 +63,7 @@ class Handler(SimpleHTTPRequestHandler):
         except ConnectionError: pass
     def do_GET(self):
         path=urllib.parse.urlparse(self.path).path
-        if path=='/api/status': return self.json({'ready':matcher.ready,'indexed':len(matcher.maps),'error':matcher.error,'version':'0.4.3'})
+        if path=='/api/status': return self.json({'ready':matcher.ready,'indexed':len(matcher.maps),'error':matcher.error,'version':'0.4.4'})
         if path=='/api/overlay': return self.json(overlay.status())
         if path=='/api/overlay/hotkeys': return self.json(overlay.status()['hotkeys'])
         if path=='/api/overlay/frame':
@@ -112,6 +117,21 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:
                 capture_log.exception('Native capture request failed')
                 return self.json({'error':str(e)},400)
+        if self.path=='/api/overlay/visibility':
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<4096:raise ValueError('无效悬浮窗状态')
+                data=json.loads(self.rfile.read(n))
+                if not isinstance(data,dict):raise ValueError('无效悬浮窗状态')
+                return self.json(overlay.set_visibility(data.get('hidden')))
+            except (ValueError,OSError,TypeError) as e:return self.json({'error':str(e)},400)
+        if self.path=='/api/overlay/select':
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<4096:raise ValueError('无效候选选择')
+                data=json.loads(self.rfile.read(n))
+                return self.json(overlay.select_candidate(data))
+            except (ValueError,OSError,TypeError) as e:return self.json({'error':str(e)},400)
         if self.path in ('/api/overlay/hotkeys','/api/overlay/hotkeys/report'):
             try:
                 n=int(self.headers.get('Content-Length','0'))
@@ -129,6 +149,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if self.path=='/api/overlay/frame': return self.json(overlay.publish(payload))
                 if payload.get('action')=='start': return self.json(overlay.start())
                 if payload.get('action')=='stop': return self.json(overlay.stop())
+                if payload.get('action')=='toggle': return self.json(overlay.request_toggle())
                 return self.json({'error':'无效悬浮窗操作'},400)
             except Exception as e: return self.json({'error':str(e)},400)
         if self.path=='/api/route':
@@ -182,6 +203,10 @@ class Handler(SimpleHTTPRequestHandler):
                 if captured is None:return self.json({'capture_wait':True,'reason':message})
                 im,sequence,at=captured
                 native_meta={'sequence':sequence,'captured_at':at}
+                try:
+                    rect=client_rect(native.hwnd) if native.hwnd else None
+                    if rect:native_meta['client_rect']=rect
+                except Exception:pass
                 if observation:observation=dict(observation,sequence=sequence,captured_at=at)
                 scene=small_preview(im) if d.get('loot') or d.get('preview') else None
                 if d.get('preview'):
