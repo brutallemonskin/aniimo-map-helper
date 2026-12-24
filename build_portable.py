@@ -12,11 +12,11 @@ import zipfile
 
 ROOT=Path(__file__).resolve().parent
 SOURCE_RUNTIME=Path(sys.executable).parent
-OUTPUT=ROOT/'portable'/'aniimo_map_helper_v0.4.3'
+OUTPUT=ROOT/'portable'/'aniimo_map_helper_v0.4.4'
 if OUTPUT.exists(): raise SystemExit('Output exists; choose a new version before rebuilding.')
 APP=OUTPUT/'app'; RUNTIME=OUTPUT/'runtime'
 APP.mkdir(parents=True); (RUNTIME/'Lib/site-packages').mkdir(parents=True)
-for name in ('field_notes.py','failure_capture.py','field-notes.js','route-goals.js','hotkeys.py','hotkey-settings.js','native_capture.py','capture_process.py','server.py','image_io.py','matcher.py','loot_detector.py','door_matcher.py','player.py','minimap.py','relocalizer.py','route_planner.py','overlay_bridge.py','overlay_window.py','index.html','app.js','assist.js','i18n.js','style.css'):
+for name in ('field_notes.py','field-notes.js','route-goals.js','hotkeys.py','hotkey-settings.js','native_capture.py','capture_process.py','server.py','image_io.py','matcher.py','loot_detector.py','door_matcher.py','player.py','minimap.py','relocalizer.py','route_planner.py','overlay_bridge.py','overlay_window.py','index.html','app.js','assist.js','i18n.js','style.css'):
     shutil.copy2(ROOT/name,APP/name)
 (APP/'data').mkdir()
 catalog=json.loads((ROOT/'data/catalog.json').read_text(encoding='utf-8'))
@@ -63,10 +63,10 @@ for source,target,extra in [('Fixture.cs',DIAGNOSTICS/'Fixture.exe',['/target:wi
                             ('Launcher.cs',OUTPUT/'采集兼容性诊断.exe',['/target:exe'])]:
     subprocess.run([str(compiler),'/nologo','/platform:x64','/out:'+str(target),*extra,str(ROOT/'diagnostics'/source)],check=True)
 shutil.copy2(ROOT/'更新说明.txt',OUTPUT/'更新说明.txt')
-(OUTPUT/'使用说明.txt').write_text('''伊莫 · 地宫领航 便携版 v0.4.3（Windows 10/11 x64）
+(OUTPUT/'使用说明.txt').write_text('''伊莫 · 地宫领航 便携版 v0.4.4（Windows 10/11 x64）
 
 启动时若有其他版本正在运行，会询问是否切换；同意后需重新选择游戏窗口。
-新增路线目标选择、地图纠错与实测记录、失落地宫 35 局部通道修正、采集目标核对及扩展 WGC 诊断。详见根目录“更新说明.txt”。
+新增 S2 赛季地图：晶矿洞 71–80 与失落地宫 61、62（共 44 张），新增点位分类与图标；更新 31/33/38 号地宫底图；悬浮窗默认隐藏、候选切换与手动指定地图。详见根目录“更新说明.txt”。
 采集失败时可双击“采集兼容性诊断.exe”，结果保存在“诊断报告”中；无需游戏或管理员权限。
 首次打开默认中文。可在右上角切换 English，手动选择的语言偏好自动保存。
 

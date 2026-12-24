@@ -1,8 +1,8 @@
-v0.4.3 adds selectable route goals, persistent numbered player map notes with annotated PNG exports, reviewed passages on Sanctum 35, and stricter capture-window identity checks. The optional WGC diagnostics now distinguish support, window/monitor/picker item creation and actual frame delivery, with read-only service and related event metadata. WGC-only; affected-device failures are not confirmed fixed.
+v0.4.4 adds S2 season maps: Crystal Cavern 71–80 and sanctums 61–62 with their marker categories and icons. It also updates the base maps and points for sanctums 31, 33 and 38, keeps the overlay hidden until toggled with the shortcut, adds candidate switching, close-score prompts and manual map selection, and removes automatic failed-frame saving.
 
 Overlay update: black map voids are transparent and dark terrain backdrops are reduced. Bright terrain and separately drawn marker artwork remain intact. The processed terrain is cached between position updates.
 
-**[Download v0.4.3](https://github.com/brutallemonskin/aniimo-map-helper/releases/tag/v0.4.3).** Uses native capture exclusively, isolates capture failures, adds detailed diagnostics, improves overlay dragging/resizing and clears expedition records on confirmed map changes. The `0xC0000409` capture startup crash reported on some Windows 10 devices remains unresolved.
+**[Download v0.4.4](https://github.com/wangyongshun98/aniimo-map-helper/releases/tag/v0.4.4).** Uses native capture exclusively, isolates capture failures, adds detailed diagnostics, improves overlay dragging/resizing and clears expedition records on confirmed map changes. The `0xC0000409` capture startup crash reported on some Windows 10 devices remains unresolved.
 
 # Aniimo Map Navigator
 
@@ -39,7 +39,7 @@ When the map is obscured or cannot be matched, the helper keeps the last known p
 
 English UI, status messages, categories and overlay controls are included. Unverified creature/item proper names keep their source spelling alongside an English category. Region names are descriptive translations, not verified official English names. Compatibility with English-language game capture has not yet been verified; screen layout and icon changes can affect matching.
 
-Screenshots are processed on your own computer, not uploaded to a cloud service. They are not saved automatically except for throttled, de-duplicated failed-match frames under `user-data/match-failures/`. The helper does not read game memory or control character movement. Closing the browser page ends its sharing and scans but leaves the local server running. Use 退出助手.exe to close the server and overlay and release memory and the local port. Keep the extracted folder intact. Window settings, logs and process IDs may be written locally.
+Screenshots are processed on your own computer, not uploaded to a cloud service. They are not saved automatically; only map-note screenshots that you explicitly attach are kept. The helper does not read game memory or control character movement. Closing the browser page ends its sharing and scans but leaves the local server running. Use 退出助手.exe to close the server and overlay and release memory and the local port. Keep the extracted folder intact. Window settings, logs and process IDs may be written locally.
 
 ## Crystal Cavern and new sanctums (S2)
 
@@ -47,15 +47,6 @@ Screenshots are processed on your own computer, not uploaded to a cloud service.
 - New marker categories: rare chests, chests, diggable spots, breakable pots, Alpha Aniimo, Omega Aniimo, Tide Pearl Altars and Umbral Malevsera; doors, nests, gold key rooms and limited-time challenges reuse the existing categories.
 - The **Gold chests** route goal includes both the existing legendary chests and Crystal Cavern rare chests. Tide/water-level mechanics are not modelled by routing; routes follow atlas floor only and must be checked in game.
 - Crystal Cavern 71–80 and sanctums 61–62 appear only in the Nightmare / Chaos pools.
-
-## Failed match frames
-
-When full-map recognition or minimap tracking ends in `unknown` / `uncertain`, the frame and recognition metadata are saved locally under `user-data/match-failures/` (`app/user-data/match-failures/` in the portable package):
-
-- `*.jpg` holds the frame (file name includes time and `full` or `minimap`); `index.jsonl` records time, source, status, reason and candidate scores.
-- Throttled and de-duplicated: at most one full frame about every 3 s and one minimap frame every 10 s; similar frames are skipped. Keeps at most 300 frames / 200 MB, deleting the oldest first.
-- The **Failed frames** panel shows the count and exports `aniimo-match-failures.zip` (images, `index.json` and a readme) for offline debugging. Frames stay local and are never uploaded.
-- Set `ANIIMO_NO_FAILURE_CAPTURE=1` before starting the helper to disable capture.
 
 ## Source usage
 

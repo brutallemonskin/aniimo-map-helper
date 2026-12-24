@@ -742,28 +742,7 @@ function zoomBy(factor){const x=canvas.clientWidth/2,y=canvas.clientHeight/2,z=M
 $('zoom-in').onclick=()=>zoomBy(1.3);$('zoom-out').onclick=()=>zoomBy(1/1.3);
 document.querySelector('.upload').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click();}};
 async function status(){try{const s=await fetch('/api/status').then(r=>r.json());$('engine').title=s.error||'';if(s.error)notice('识别引擎异常：'+s.error);$('engine').textContent=s.error?'识别引擎异常':s.ready?`${s.indexed} 张地图 · 本地识别就绪${s.version?" · v"+s.version:""}`:`正在索引 ${s.indexed} 张地图…`;if(!s.ready&&!s.error)setTimeout(status,1500);}catch(e){$('engine').textContent='本地服务未连接';}}
-let failureCount=0,failureBusy=false;
-async function refreshFailures(){
- try{
-  const out=await fetch('/api/match-failures',{cache:'no-store'}).then(r=>r.json());
-  failureCount=Number(out.count)||0;$('failure-count').textContent=String(failureCount);$('failure-export').disabled=!failureCount||failureBusy;
-  if(!out.enabled){$('failure-status').textContent='问题画面保存已关闭';return;}
-  if(!failureCount){$('failure-status').textContent='还没有保存的问题画面';return;}
-  const last=out.latest||{};$('failure-status').textContent='最近保存：'+(last.time||'').replace('T',' ')+(last.kind==='minimap'?' · 小地图追踪未确认':' · 地图识别未确认');
- }catch(e){$('failure-status').textContent='读取失败：'+e.message;}
-}
-$('failure-refresh').onclick=refreshFailures;
-$('failure-export').onclick=async()=>{
- if(failureBusy||!failureCount)return;failureBusy=true;$('failure-export').disabled=true;$('failure-status').textContent='正在打包问题画面…';
- try{
-  const response=await fetch('/api/match-failures',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'export'})});
-  if(!response.ok){const out=await response.json().catch(()=>({}));throw Error(out.error||'导出失败');}
-  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='aniimo-match-failures.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
-  $('failure-status').textContent='已导出问题画面 ZIP';
- }catch(e){$('failure-status').textContent='导出失败：'+e.message;}
- finally{failureBusy=false;refreshFailures();}
-};
-async function init(){await loadPointImages();await loadMap('sanctum-31');status();overlayStatus();refreshFailures();setInterval(refreshFailures,5000);}init().catch(e=>notice('地图加载失败：'+e.message));
+async function init(){await loadPointImages();await loadMap('sanctum-31');status();overlayStatus();}init().catch(e=>notice('地图加载失败：'+e.message));
 const buttonIcons={newrun:'reset',focus:'focus','native-start':'monitor',stop:'stop',once:'scan',fit:'focus','zoom-in':'plus','zoom-out':'minus'};
 function decorateButtons(){for(const [id,name]of Object.entries(buttonIcons)){const el=$(id);if(!el||el.querySelector('.ui-icon'))continue;if(id==='source')el.textContent=el.textContent.replace(' ↗','');if(id==='zoom-in'||id==='zoom-out')el.replaceChildren();el.prepend(icon(name));}const label=document.querySelector('.upload');if(!label.querySelector('.ui-icon'))label.prepend(icon('upload'));}
 decorateButtons();for(const id of Object.keys(buttonIcons))new MutationObserver(decorateButtons).observe($(id),{childList:true});document.querySelector('.brand>b').replaceChildren(icon('compass'));document.querySelector('#empty>span').replaceChildren(icon('monitor'));
